@@ -28,40 +28,38 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Create Capacitor Project
+      - name: Download Friends Hub Website
+        run: |
+          mkdir -p www
+
+          wget \
+            --mirror \
+            --convert-links \
+            --adjust-extension \
+            --page-requisites \
+            --no-parent \
+            --no-host-directories \
+            --directory-prefix=www \
+            https://dreamy-chaja-582bea.netlify.app/
+
+          test -s www/index.html
+
+      - name: Setup Capacitor
         run: |
           npm init -y
 
-          npm install --save-exact @capacitor/core@6.2.0 @capacitor/android@6.2.0
+          npm install --save-exact \
+            @capacitor/core@6.2.0 \
+            @capacitor/android@6.2.0
 
-          npm install --save-dev --save-exact @capacitor/cli@6.2.0
-
-          mkdir www
-
-          cat > www/index.html <<'EOF'
-          <!DOCTYPE html>
-          <html lang="fa" dir="rtl">
-          <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <meta name="theme-color" content="#081226">
-            <title>Friends Hub</title>
-          </head>
-          <body>
-            <h1>Friends Hub</h1>
-          </body>
-          </html>
-          EOF
+          npm install --save-dev --save-exact \
+            @capacitor/cli@6.2.0
 
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.friendshub.app",
             "appName": "Friends Hub",
-            "webDir": "www",
-            "server": {
-              "url": "https://dreamy-chaja-582bea.netlify.app",
-              "cleartext": false
-            }
+            "webDir": "www"
           }
           EOF
 
@@ -80,12 +78,12 @@ jobs:
 
           test -s "$APK"
 
-          SDK_TOOLS=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          SDK_TOOLS=$(find "$ANDROID_HOME/build-tools" \
+            -name apksigner | sort -V | tail -1)
 
           "$SDK_TOOLS" verify --verbose "$APK"
 
           sha256sum "$APK"
-
           ls -lh "$APK"
 
       - name: Upload APK
