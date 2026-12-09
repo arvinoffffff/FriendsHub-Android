@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,7 +31,9 @@ jobs:
       - name: Create Capacitor Project
         run: |
           npm init -y
+
           npm install --save-exact @capacitor/core@6.2.0 @capacitor/android@6.2.0
+
           npm install --save-dev --save-exact @capacitor/cli@6.2.0
 
           mkdir www
@@ -47,3 +52,46 @@ jobs:
           </body>
           </html>
           EOF
+
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.friendshub.app",
+            "appName": "Friends Hub",
+            "webDir": "www",
+            "server": {
+              "url": "https://dreamy-chaja-582bea.netlify.app",
+              "cleartext": false
+            }
+          }
+          EOF
+
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon clean assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+
+          test -s "$APK"
+
+          SDK_TOOLS=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+
+          "$SDK_TOOLS" verify --verbose "$APK"
+
+          sha256sum "$APK"
+
+          ls -lh "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Friends-Hub-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
