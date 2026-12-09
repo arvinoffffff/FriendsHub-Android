@@ -12,30 +12,30 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 20
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 17
 
-      - name: Create Android Project
+      - name: Create Capacitor Project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/android
-          npm install -D @capacitor/cli
+          npm install --save-exact @capacitor/core@6.2.0 @capacitor/android@6.2.0
+          npm install --save-dev --save-exact @capacitor/cli@6.2.0
 
           mkdir www
 
           cat > www/index.html <<'EOF'
           <!DOCTYPE html>
-          <html>
+          <html lang="fa" dir="rtl">
           <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,34 +43,7 @@ jobs:
             <title>Friends Hub</title>
           </head>
           <body>
-            <p>Loading Friends Hub...</p>
+            <h1>Friends Hub</h1>
           </body>
           </html>
           EOF
-
-          cat > capacitor.config.json <<'EOF'
-          {
-            "appId": "com.friendshub.app",
-            "appName": "Friends Hub",
-            "webDir": "www",
-            "server": {
-              "url": "https://dreamy-chaja-582bea.netlify.app",
-              "cleartext": false
-            }
-          }
-          EOF
-
-          npx cap add android
-          npx cap sync android
-
-      - name: Build APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Friends-Hub-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
