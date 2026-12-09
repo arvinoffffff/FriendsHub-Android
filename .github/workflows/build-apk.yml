@@ -1,0 +1,76 @@
+name: Build Friends Hub APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Create Android Project
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/android
+          npm install -D @capacitor/cli
+
+          mkdir www
+
+          cat > www/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="theme-color" content="#081226">
+            <title>Friends Hub</title>
+          </head>
+          <body>
+            <p>Loading Friends Hub...</p>
+          </body>
+          </html>
+          EOF
+
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.friendshub.app",
+            "appName": "Friends Hub",
+            "webDir": "www",
+            "server": {
+              "url": "https://dreamy-chaja-582bea.netlify.app",
+              "cleartext": false
+            }
+          }
+          EOF
+
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Friends-Hub-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
