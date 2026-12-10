@@ -93,9 +93,10 @@
     const answers=$("fhAnswers"); answers.innerHTML="";
     (room.question?.a||[]).forEach((a,i)=>{const b=document.createElement("button");b.className="fh-answer-btn";b.textContent=a;b.onclick=()=>answer(i);answers.append(b);});
     const host=room.host_id===user.id;
-    $("fhHostControls").innerHTML=host?(room.status==="waiting"?'<button id="fhStartGame" class="fh-gold-btn">شروع مسابقه</button>':room.status==="finished"?"بازی تمام شد":'<button id="fhNextRound" class="fh-gold-btn">مرحله بعد</button>'):"";
+    $("fhHostControls").innerHTML=host?(room.status==="waiting"?'<button id="fhStartGame" class="fh-gold-btn">شروع مسابقه</button>':room.status==="finished"?"بازی تمام شد":(room.round>=quiz.length-1?'<button id="fhFinishGame" class="fh-gold-btn">پایان بازی</button>':'<button id="fhNextRound" class="fh-gold-btn">مرحله بعد</button>')):"";
     if($("fhStartGame"))$("fhStartGame").onclick=()=>advance(0,"playing");
-    if($("fhNextRound"))$("fhNextRound").onclick=()=>advance(room.round+1,room.round+1>=quiz.length?"finished":"playing");
+    if($("fhNextRound"))$("fhNextRound").onclick=()=>advance(room.round+1,"playing");
+    if($("fhFinishGame"))$("fhFinishGame").onclick=()=>client.from("game_rooms").update({status:"finished"}).eq("id",room.id).then(({error})=>{if(error)status(error.message,true);else refreshRoom();});
     if(room.status==="finished")$("fhAnswerStatus").textContent="مسابقه به پایان رسید. امتیازها را در فهرست بازیکنان ببین.";
     else if(room.status==="waiting")$("fhAnswerStatus").textContent="وقتی همه وارد شدند، میزبان بازی را شروع می‌کند.";
   }
