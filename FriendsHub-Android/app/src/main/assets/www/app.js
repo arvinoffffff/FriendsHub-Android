@@ -422,6 +422,46 @@ function renderMembers(){
   });
 }
 
+function ensureProfileCloseButton(){
+  const modal=byId("profileModal");
+  if(!modal)return;
+  let button=byId("profileCloseFixed");
+  if(!button){
+    button=document.createElement("button");
+    button.id="profileCloseFixed";
+    button.type="button";
+    button.className="close-button";
+    button.textContent="×";
+    button.setAttribute("aria-label","بستن پروفایل");
+    button.addEventListener("click",()=>closeModal("profile"));
+    modal.appendChild(button);
+  }
+  // دکمه بیرون از کارتِ اسکرول‌شونده و ثابت روی صفحه می‌ماند؛
+  // بنابراین محتوای پروفایل یا نوار بالای برنامه نمی‌تواند آن را بپوشاند.
+  Object.assign(button.style,{
+    position:"fixed",
+    top:"max(12px, env(safe-area-inset-top))",
+    right:"max(12px, env(safe-area-inset-right))",
+    left:"auto",
+    zIndex:"2005",
+    width:"48px",
+    height:"48px",
+    display:"grid",
+    placeItems:"center",
+    padding:"0",
+    border:"2px solid #e5c76c",
+    borderRadius:"14px",
+    background:"#171c29",
+    color:"#ffffff",
+    fontSize:"34px",
+    lineHeight:"1",
+    opacity:"1",
+    visibility:"visible",
+    pointerEvents:"auto",
+    boxShadow:"0 4px 18px rgba(0,0,0,.65)"
+  });
+}
+
 function openMember(name){
   const member=members.find(m=>m.name===name);
   if(!member)return;
@@ -443,6 +483,7 @@ function openMember(name){
 
   const modal=byId("profileModal");
   if(modal){
+    ensureProfileCloseButton();
     modal.hidden=false;
     modal.classList.add("show");
     modal.setAttribute("aria-hidden","false");
