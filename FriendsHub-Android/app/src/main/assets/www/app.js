@@ -603,20 +603,19 @@ async function sendMessage(event){
       activeMember.profileId=recipientId;
     }
 
-    // شناسه اتاق برای هر دو عضو یکسان و از شناسه حساب‌ها ساخته می‌شود.
     const pair=[currentUser.id,recipientId].sort().join(":");
     let hash=2166136261;
     for(let i=0;i<pair.length;i++){
       hash^=pair.charCodeAt(i);
       hash=Math.imul(hash,16777619);
     }
-    const room="FriendsHub-"+(hash>>>0).toString(36);
-    const config=mode==="audio"
-      ? "#config.startWithVideoMuted=true&config.startWithAudioMuted=false&config.prejoinPageEnabled=true"
-      : "#config.startWithVideoMuted=false&config.startWithAudioMuted=false&config.prejoinPageEnabled=true";
-    setStatus("در حال باز کردن اتاق تماس با "+activeMember.name+"...");
-    window.location.href="https://meet.jit.si/"+room+config;
-    setStatus("اتاق تماس با "+activeMember.name+" باز شد. او هم باید از همین دکمه تماس وارد شود.");
+    const callMode=mode==="video"?"video":"audio";
+    const room="fh-private-"+(hash>>>0).toString(36)+"-"+callMode;
+    if(!window.FriendsHubPublicCalls?.startPrivate){
+      throw new Error("سامانه تماس داخلی هنوز آماده نشده است؛ برنامه را یک‌بار ببند و باز کن.");
+    }
+    setStatus("در حال برقراری تماس داخل برنامه با "+activeMember.name+"...");
+    await window.FriendsHubPublicCalls.startPrivate(callMode,room,activeMember.name);
   }catch(error){
     setStatus(error.message||"شروع تماس ممکن نشد.",true);
   }
