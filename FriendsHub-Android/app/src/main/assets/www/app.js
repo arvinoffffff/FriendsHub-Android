@@ -392,7 +392,8 @@ function openMember(name){
 
   if(byId("profileName"))byId("profileName").textContent=member.name;
   if(byId("profileRole"))byId("profileRole").textContent=member.role;
-  if(byId("profileBio"))byId("profileBio").textContent=member.bio;\n  const deleteBtn=byId("deleteMemberBtn");if(deleteBtn){deleteBtn.hidden=!isGroupAdmin()||member.name==="آروین";deleteBtn.onclick=()=>deleteMemberAccount(member.name);}
+  if(byId("profileBio"))byId("profileBio").textContent=member.bio;
+  const deleteBtn=byId("deleteMemberBtn");if(deleteBtn){deleteBtn.hidden=!isGroupAdmin()||member.name==="آروین";deleteBtn.onclick=()=>deleteMemberAccount(member.name);}
 
   const modal=byId("profileModal");
   if(modal){
