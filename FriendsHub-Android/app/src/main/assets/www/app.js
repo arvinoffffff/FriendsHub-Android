@@ -166,6 +166,13 @@ function createAuthPanel(){
   byId("fhLogout").addEventListener("click",logout);
 }
 
+function normalizeMemberName(value){
+ return String(value??"").normalize("NFKC")
+  .replace(/[يى]/g,"ی").replace(/ك/g,"ک")
+  .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+  .replace(/\s+/g," ").trim();
+}
+
 function getAuthFields(){return {name:byId("fhName").value.trim(),password:byId("fhPassword").value};}
 function validatePassword(password){if(!password)throw new Error("رمز عبور را وارد کن.");if(password.length<6)throw new Error("رمز عبور باید حداقل ۶ نویسه باشد.");}
 function readableAuthError(error){return String(error?.message||"عملیات انجام نشد؛ دوباره تلاش کن.");}
