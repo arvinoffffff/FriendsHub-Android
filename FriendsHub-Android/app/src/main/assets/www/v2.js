@@ -17,12 +17,13 @@
     const link=document.createElement("link"); link.id="fhV2Style"; link.rel="stylesheet"; link.href="v2.css"; document.head.append(link);
   }
   function injectUI(){
-    if($("gameCenter")) return;
+    if($("gameCenter")?.dataset.fhGameCenterReady==="true") return;
     const nav=document.querySelector(".main-nav");
-    if(nav){const a=document.createElement("a");a.href="#gameCenter";a.textContent="🎮 بازی‌ها";nav.insertBefore(a,nav.children[2]||null);}
+    if(nav&&!nav.querySelector('a[href="#gameCenter"]')){const a=document.createElement("a");a.href="#gameCenter";a.textContent="🎮 بازی‌ها";nav.insertBefore(a,nav.children[2]||null);}
     const main=document.querySelector("main");
-    const section=document.createElement("section");
+    const section=$("gameCenter")||document.createElement("section");
     section.id="gameCenter"; section.className="content-section fh-game-center";
+    section.dataset.fhGameCenterReady="true";
     section.innerHTML=`
       <div class="section-heading"><div><p class="section-kicker">FRIENDS HUB ARCADE</p><h2>🎮 مرکز بازی‌ها</h2></div><span class="section-note">بازی تکی یا رقابت زنده با دوستان</span></div>
       <div class="fh-game-grid">
@@ -33,15 +34,18 @@
       <div id="fhGameStatus" class="fh-game-status" aria-live="polite">برای بازی آنلاین وارد حساب کاربری شو.</div>
       <div id="fhGameRoom" class="fh-room" hidden></div>
       <div id="fhSoloGame" class="fh-solo" hidden></div>`;
+    if(!section.isConnected) main.append(section);
     const chat=document.querySelector("#publicChat .public-chat-card");
-    if(chat){
+    if(chat&&!$("fhPublicAudio")){
       const controls=document.createElement("div"); controls.className="fh-call-bar";
       controls.innerHTML='<div><strong>اتاق تماس گروهی</strong><small>همه اعضا با همین دکمه وارد اتاق مشترک می‌شوند.</small></div><div class="fh-call-actions"><button id="fhPublicAudio" class="fh-outline-btn">📞 تماس صوتی</button><button id="fhPublicVideo" class="fh-gold-btn">🎥 تماس تصویری</button></div>';
       chat.append(controls);
     }
-    const modal=document.createElement("div"); modal.id="fhGameModal"; modal.className="fh-game-modal"; modal.hidden=true;
-    modal.innerHTML='<div class="fh-game-backdrop" id="fhCloseGame"></div><section class="fh-game-dialog"><button class="fh-game-x" id="fhGameX" aria-label="بستن">×</button><div id="fhGameModalContent"></div></section>';
-    document.body.append(modal);
+    if(!$("fhGameModal")){
+      const modal=document.createElement("div"); modal.id="fhGameModal"; modal.className="fh-game-modal"; modal.hidden=true;
+      modal.innerHTML='<div class="fh-game-backdrop" id="fhCloseGame"></div><section class="fh-game-dialog"><button class="fh-game-x" id="fhGameX" aria-label="بستن">×</button><div id="fhGameModalContent"></div></section>';
+      document.body.append(modal);
+    }
   }
   function status(msg,error=false){const el=$("fhGameStatus");if(el){el.textContent=msg;el.classList.toggle("error",error);}}
   function openModal(html){$("fhGameModalContent").innerHTML=html;$("fhGameModal").hidden=false;}
