@@ -164,7 +164,7 @@ $("fhArcadeFeedback").textContent=done?"انتخابت ثبت شد؛ منتظر 
 }
 function renderGuess(box){
 const s=activeRoom.game_state||{},turn=roomPlayers[(s.turn_index||0)%Math.max(roomPlayers.length,1)],mine=turn?.user_id===me.id;
-box.innerHTML='<div class="fh-number-range"><span>بازه فعلی</span><b>'+s.min+' تا '+s.max+'</b></div><h3>'+(mine?"نوبت توست؛ حدس بزن.":"نوبت "+esc(turn?.display_name||"بازیکن بعدی"))+'</h3><form id="fhArcadeGuess" class="fh-guess-form"><input id="fhArcadeGuessValue" type="number" min="'+s.min+'" max="'+s.max+'" placeholder="عدد بین "+s.min+" و "+s.max+'" '+(mine?"":"disabled")+' required><button class="fh-gold-btn" '+(mine?"":"disabled")+'>ثبت حدس</button></form><p class="fh-hint">'+esc(s.hint||"عدد مخفی بین ۱ تا ۱۰۰ است.")+'</p>';
+box.innerHTML='<div class="fh-number-range"><span>بازه فعلی</span><b>'+s.min+' تا '+s.max+'</b></div><h3>'+(mine?"نوبت توست؛ حدس بزن.":"نوبت "+esc(turn?.display_name||"بازیکن بعدی"))+'</h3><form id="fhArcadeGuess" class="fh-guess-form"><input id="fhArcadeGuessValue" type="number" min="'+s.min+'" max="'+s.max+'" placeholder="عدد بین '+s.min+' و '+s.max+'" '+(mine?"":"disabled")+' required><button class="fh-gold-btn" '+(mine?"":"disabled")+'>ثبت حدس</button></form><p class="fh-hint">'+esc(s.hint||"عدد مخفی بین ۱ تا ۱۰۰ است.")+'</p>';
 $("fhArcadeGuess").onsubmit=e=>{e.preventDefault();gameAction({type:"number_guess",guess:+$("fhArcadeGuessValue").value});};
 $("fhArcadeFeedback").textContent=mine?"عدد را در بازه فعلی وارد کن.":"منتظر نوبتت بمان.";
 }
