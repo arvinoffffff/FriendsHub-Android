@@ -66,7 +66,7 @@
     room=data; await joinRoomById(data.id,code);
   }
   async function joinRoomById(id,code){
-    const {error}=await client.from("game_players").upsert({room_id:id,user_id:user.id,display_name:profile.display_name},{onConflict:"room_id,user_id"});
+    const {error}=await client.from("game_players").insert({room_id:id,user_id:user.id,display_name:profile.display_name});
     if(error){status("ورود به اتاق انجام نشد: "+error.message,true);return;}
     $("fhSoloGame").hidden=true; $("fhGameRoom").hidden=false;
     renderRoom(code);
