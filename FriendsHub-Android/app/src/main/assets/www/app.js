@@ -68,6 +68,7 @@ function createAuthPanel(){
     <input id="fhName" placeholder="نام نمایشی" style="padding:12px;margin:4px">
     <input id="fhEmail" type="email" placeholder="ایمیل" style="padding:12px;margin:4px">
     <input id="fhPassword" type="password" placeholder="رمز عبور" style="padding:12px;margin:4px">
+    <small style="display:block;color:#d9c987;margin:6px 4px">هر نام عضو فقط برای یک حساب قابل ثبت است و پس از ثبت قفل می‌شود.</small>
     <br>
     <button id="fhLogin">ورود</button>
     <button id="fhSignup">ثبت‌نام</button>
@@ -98,6 +99,16 @@ function getAuthFields(){
 function validateCredentials({email,password}){
   if(!email||!password)throw new Error("ایمیل و رمز عبور را وارد کن.");
   if(password.length<6)throw new Error("رمز عبور باید حداقل ۶ نویسه باشد.");
+}
+function readableAuthError(error){
+  const message=String(error?.message||"");
+  if(error?.code==="23505"||message.includes("profiles_display_name_unique_idx")){
+    return "این نام قبلاً برای یک حساب ثبت شده است. اگر حساب خودت است وارد شو؛ در غیر این صورت نام دیگری انتخاب کن.";
+  }
+  if(error?.code==="P0001"||message.includes("نام نمایشی")){
+    return "نام نمایشی معتبر نیست یا قبلاً ثبت شده است. نام را دقیقاً از فهرست اعضا انتخاب کن.";
+  }
+  return message||"عملیات انجام نشد؛ دوباره تلاش کن.";
 }async function signup(){
   try{
     const fields=getAuthFields();
@@ -125,7 +136,7 @@ function validateCredentials({email,password}){
     await refreshSession();
     setStatus("ثبت‌نام موفق بود.");
   }catch(error){
-    setStatus(error.message,true);
+    setStatus(readableAuthError(error),true);
   }
 }
 
@@ -164,7 +175,7 @@ async function login(){
     await refreshSession();
     setStatus("با موفقیت وارد شدی.");
   }catch(error){
-    setStatus(error.message,true);
+    setStatus(readableAuthError(error),true);
   }
 }
 
