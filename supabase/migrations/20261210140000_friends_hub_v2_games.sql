@@ -24,21 +24,30 @@ alter table public.game_players enable row level security;
 drop policy if exists "Authenticated can read game rooms" on public.game_rooms;
 create policy "Authenticated can read game rooms" on public.game_rooms for select to authenticated using (true);
 drop policy if exists "Users create rooms as host" on public.game_rooms;
-create policy "Users create rooms as host" on public.game_rooms for insert to authenticated with check (auth.uid()=host_id);
+create policy "Users create rooms as host" on public.game_rooms for insert to authenticated with check ((select auth.uid())=host_id);
 drop policy if exists "Hosts update their rooms" on public.game_rooms;
-create policy "Hosts update their rooms" on public.game_rooms for update to authenticated using (auth.uid()=host_id) with check (auth.uid()=host_id);
+create policy "Hosts update their rooms" on public.game_rooms for update to authenticated using ((select auth.uid())=host_id) with check ((select auth.uid())=host_id);
 drop policy if exists "Authenticated can read game players" on public.game_players;
 create policy "Authenticated can read game players" on public.game_players for select to authenticated using (true);
 drop policy if exists "Users join as themselves" on public.game_players;
-create policy "Users join as themselves" on public.game_players for insert to authenticated with check (auth.uid()=user_id);
+create policy "Users join as themselves" on public.game_players for insert to authenticated with check ((select auth.uid())=user_id);
 grant select,insert,update on public.game_rooms to authenticated;
 grant select,insert on public.game_players to authenticated;
+
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
+
 create or replace function private.fh_submit_game_answer_impl(p_room_id uuid,p_answer_index integer)
-returns void language plpgsql security definer set search_path='' as $
-declare r public.game_rooms%rowtype; p public.game_players%rowtype; correct integer;
+returns void
+language plpgsql
+security definer
+set search_path=''
+as $fn$
+declare
+  r public.game_rooms%rowtype;
+  p public.game_players%rowtype;
+  correct integer;
 begin
   if auth.uid() is null then raise exception 'ورود لازم است'; end if;
   if p_answer_index not between 0 and 3 then raise exception 'پاسخ نامعتبر است'; end if;
@@ -48,19 +57,32 @@ begin
   if not found then raise exception 'در این اتاق عضو نیستی'; end if;
   if p.answered_round=r.round then raise exception 'پاسخت قبلاً ثبت شده'; end if;
   correct := (r.question->>'c')::integer;
-  update public.game_players set answer_index=p_answer_index,answered_round=r.round,
-    score=score+case when p_answer_index=correct then 1 else 0 end
+  update public.game_players
+    set answer_index=p_answer_index,
+        answered_round=r.round,
+        score=score+case when p_answer_index=correct then 1 else 0 end
     where room_id=p_room_id and user_id=auth.uid();
-end $;
+end;
+$fn$;
 revoke all on function private.fh_submit_game_answer_impl(uuid,integer) from public;
 grant execute on function private.fh_submit_game_answer_impl(uuid,integer) to authenticated;
+
 create or replace function public.fh_submit_game_answer(p_room_id uuid,p_answer_index integer)
-returns void language sql security invoker set search_path=public as $
+returns void
+language sql
+security invoker
+set search_path=public
+as $fn$
   select private.fh_submit_game_answer_impl(p_room_id,p_answer_index);
-$;
+$fn$;
 revoke all on function public.fh_submit_game_answer(uuid,integer) from public;
 grant execute on function public.fh_submit_game_answer(uuid,integer) to authenticated;
-do $$ begin
-  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='game_rooms') then alter publication supabase_realtime add table public.game_rooms; end if;
-  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='game_players') then alter publication supabase_realtime add table public.game_players; end if;
-end $$;
+
+do $fn$ begin
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='game_rooms') then
+    alter publication supabase_realtime add table public.game_rooms;
+  end if;
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='game_players') then
+    alter publication supabase_realtime add table public.game_players;
+  end if;
+end $fn$;
