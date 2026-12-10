@@ -296,6 +296,9 @@
     $("fhCallFrame").innerHTML = '<div class="fh-call-loading"><span class="fh-call-pulse"></span><b>در حال آماده‌سازی تماس...</b><small>برای استفاده از میکروفون یا دوربین، مجوز را تأیید کن.</small></div>';
     setStatus("در حال اتصال...");
     try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
+        throw new Error("مرورگر داخلی این دستگاه از تماس زنده پشتیبانی نمی‌کند یا به‌روزرسانی لازم دارد.");
+      }
       localStream = await navigator.mediaDevices.getUserMedia({
         audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},
         video: activeMode === "video" ? {width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}} : false
@@ -355,8 +358,15 @@
     const modal = $("fhPublicCallModal");
     if (modal) modal.hidden = true;
     document.body.classList.remove("fh-call-open");
-    if ($("fhCallMic")) $("fhCallMic").classList.remove("is-muted");
-    if ($("fhCallCamera")) $("fhCallCamera").classList.remove("is-muted");
+    if ($("fhCallMic")) {
+      $("fhCallMic").classList.remove("is-muted");
+      $("fhCallMic").textContent = "🎙️ میکروفون روشن";
+    }
+    if ($("fhCallCamera")) {
+      $("fhCallCamera").classList.remove("is-muted");
+      $("fhCallCamera").textContent = "📷 دوربین روشن";
+      $("fhCallCamera").hidden = false;
+    }
   }
 
   function leaveCall() {
