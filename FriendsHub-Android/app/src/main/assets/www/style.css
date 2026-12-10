@@ -186,3 +186,17 @@ footer small { font-size: 11px; }
   .fh-call-actions{display:grid;grid-template-columns:1fr 1fr}
   .fh-call-actions button{width:100%;padding:10px 6px;font-size:12px}
 }
+
+
+/* Fix: keep the profile close control visible and reachable */
+#profileModal.show { display:flex; }
+#profileModal .profile-card { position:relative; padding-top:54px; }
+#profileModal .close-button {
+  position:absolute; z-index:10; top:10px; right:12px; left:auto;
+  display:grid; place-items:center; width:42px; height:42px;
+  border:1px solid rgba(229,199,108,.45); border-radius:12px;
+  background:#252c3e; color:#f5d77b; font-size:30px; line-height:1;
+  opacity:1; visibility:visible; pointer-events:auto;
+  box-shadow:0 3px 12px rgba(0,0,0,.25);
+}
+#profileModal .close-button:focus-visible { outline:2px solid #e5c76c; outline-offset:3px; }
