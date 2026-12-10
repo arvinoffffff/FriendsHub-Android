@@ -52,6 +52,7 @@ jobs:
           node --check www/app.js
           node --check www/v2.js
           node --check www/public-calls.js
+          node --check www/arcade.js
           npx cap add android
           python3 - <<'PY'
           from pathlib import Path
