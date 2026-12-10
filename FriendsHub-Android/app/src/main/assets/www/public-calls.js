@@ -165,8 +165,28 @@
     }
     const pc = new RTCPeerConnection({
       iceServers: [
+        {urls: "stun:stun.relay.metered.ca:80"},
         {urls: "stun:stun.l.google.com:19302"},
-        {urls: "stun:stun1.l.google.com:19302"}
+        {
+          urls: "turn:openrelay.metered.ca:80",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443?transport=tcp",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        },
+        {
+          urls: "turns:openrelay.metered.ca:443?transport=tcp",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        }
       ]
     });
     const peer = {pc, name: metadata?.name || "عضو گروه", candidates: []};
@@ -312,9 +332,14 @@
       $("fhCallSubtitle").textContent = "همه اعضای واردشده با همین دکمه وارد اتاق مشترک می‌شوند.";
       setStatus("به اتاق تماس پیوستی؛ منتظر ورود دوستانت بمان.");
     } catch (error) {
-      setStatus(error.message || "شروع تماس انجام نشد.", true);
-      $("fhCallFrame").innerHTML = '<div class="fh-call-error">اتصال برقرار نشد.<br><small>' + String(error.message || "").replace(/[<>&"]/g, "") + '</small></div>';
-      await cleanup();
+      const message = error.message || "شروع تماس انجام نشد.";
+      await cleanup(true);
+      $("fhPublicCallModal").hidden = false;
+      document.body.classList.add("fh-call-open");
+      $("fhCallTitle").textContent = "اتصال به تماس ناموفق بود";
+      $("fhCallSubtitle").textContent = "دسترسی‌ها و اتصال اینترنت را بررسی کن و دوباره تلاش کن.";
+      $("fhCallFrame").innerHTML = '<div class="fh-call-error">اتصال برقرار نشد.<br><small>' + String(message).replace(/[<>&"]/g, "") + '</small></div>';
+      setStatus(message, true);
     } finally {
       joining = false;
     }
@@ -341,7 +366,7 @@
     $("fhCallCamera").classList.toggle("is-muted", !cameraEnabled);
   }
 
-  async function cleanup() {
+  async function cleanup(keepModal = false) {
     if (channel) {
       const old = channel;
       channel = null;
@@ -356,8 +381,8 @@
     micEnabled = true;
     cameraEnabled = true;
     const modal = $("fhPublicCallModal");
-    if (modal) modal.hidden = true;
-    document.body.classList.remove("fh-call-open");
+    if (modal && !keepModal) modal.hidden = true;
+    if (!keepModal) document.body.classList.remove("fh-call-open");
     if ($("fhCallMic")) {
       $("fhCallMic").classList.remove("is-muted");
       $("fhCallMic").textContent = "🎙️ میکروفون روشن";
