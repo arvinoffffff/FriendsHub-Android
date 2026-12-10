@@ -3,6 +3,7 @@
 
 const SUPABASE_URL = "https://akednqaatzeqjcxmzlcv.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ZabQKp46Cge7KLzOiRpU4A_4sTyN_mi";
+const GROUP_OWNER_USER_ID = "c0e7c4ab-d22f-4c91-a5cc-d9b9b0744882";
 
 let members = [
   {name:"آروین",role:"مالک گروه",bio:"مدیر و سازنده Friends Hub",seed:"Arvin"},
@@ -23,6 +24,7 @@ let currentUser=null;
 let currentProfile=null;
 let activeMember=null;
 let realtimeChannel=null;
+let membersChannel=null;
 let callWindow=null;
 
 function byId(id){return document.getElementById(id);}
@@ -338,8 +340,10 @@ async function refreshSession(){
 
   renderMembers();
   updateMemberTools();
-  if(currentUser){await loadMembers();await loadPublicChat();}
-  else await loadPublicChat();
+  // اعضا از دیتابیس اصلی خوانده می‌شوند، حتی پیش از ورود؛ ثبت‌نام فقط نام‌های ثبت‌شده را می‌پذیرد.
+  await loadMembers();
+  subscribeMembers();
+  await loadPublicChat();
 }async function loadMembers(){
   if(!supabaseClient)return;
   const {data,error}=await supabaseClient.from("members").select("id,name,role,bio,avatar_url").order("created_at",{ascending:true});
@@ -352,7 +356,14 @@ async function refreshSession(){
   }
 }
 function isGroupAdmin(){
-  return !!currentUser && currentProfile?.display_name==="آروین";
+  // شناسهٔ واقعی حساب مالک؛ به متن نام نمایشی وابسته نیست.
+  return !!currentUser && currentUser.id===GROUP_OWNER_USER_ID;
+}
+function subscribeMembers(){
+  if(!supabaseClient || membersChannel)return;
+  membersChannel=supabaseClient.channel("friends-hub-members")
+    .on("postgres_changes",{event:"*",schema:"public",table:"members"},()=>loadMembers())
+    .subscribe();
 }
 function updateMemberTools(){
   const tools=byId("memberAdminTools");
@@ -378,8 +389,8 @@ async function saveNewMember(event){
   }
   const {data,error}=await supabaseClient.from("members").insert({name,role,bio,avatar_url,created_by:currentUser.id}).select("id,name,role,bio,avatar_url").single();
   if(error){setStatus("ثبت عضو انجام نشد: "+error.message,true);return;}
-  members.push({...data,seed:name});
-  renderMembers();
+  // رکورد در Supabase ذخیره شده؛ فهرست را دوباره از سرور می‌خوانیم تا همه دستگاه‌ها یکسان باشند.
+  await loadMembers();
   byId("addMemberForm").reset();
   closeModal("addMember");
   setStatus("عضو جدید با موفقیت اضافه شد.");
