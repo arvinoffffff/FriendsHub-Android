@@ -152,7 +152,7 @@ function createAuthPanel(){
     <datalist id="fhMemberNames"></datalist>
     <input id="fhPassword" type="password" placeholder="رمز عبور (حداقل ۶ نویسه)" autocomplete="current-password" style="padding:12px;margin:4px;width:min(100%,320px);box-sizing:border-box">
     <small style="display:block;color:#d9c987;margin:6px 4px">اولین بار که وارد شوی، همین رمز برای حساب این نام ثبت می‌شود. رمزت را خصوصی نگه دار.</small>
-    <br><button id="fhLogin" type="button">ورود</button>
+    <br><button id="fhLogin" type="button" disabled>در حال اتصال...</button>
     <button id="fhLogout" type="button" hidden>خروج</button><p id="fhStatus"></p>`;
 
   const main=document.querySelector("main")||document.body;
@@ -182,6 +182,7 @@ function getAuthFields(){
 function validatePassword(password){if(!password)throw new Error("رمز عبور را وارد کن.");if(password.length<6)throw new Error("رمز عبور باید حداقل ۶ نویسه باشد.");}
 function readableAuthError(error){return String(error?.message||"عملیات انجام نشد؛ دوباره تلاش کن.");}
 async function callMemberAuth(action,fields){
+ if(!supabaseClient)throw new Error("اتصال به سرور هنوز آماده نیست؛ چند ثانیه صبر کن و دوباره بزن.");
  const {data:{session}}=await supabaseClient.auth.getSession();
  const headers={"Content-Type":"application/json","apikey":SUPABASE_KEY};
  if(session?.access_token)headers.Authorization="Bearer "+session.access_token;
@@ -196,6 +197,7 @@ async function callMemberAuth(action,fields){
  return result;
 }
 async function findRegisteredMemberName(inputName){
+ if(!supabaseClient)throw new Error("اتصال به سرور هنوز آماده نیست؛ چند ثانیه صبر کن و دوباره بزن.");
  const normalized=normalizeMemberName(inputName);
  if(!normalized)throw new Error("نام عضو را از فهرست انتخاب کن.");
  const {data,error}=await supabaseClient.from("members").select("name");
@@ -207,6 +209,7 @@ async function findRegisteredMemberName(inputName){
 
 async function login(){
  try{
+  if(!supabaseClient)throw new Error("هنوز به سرور وصل نشدیم؛ چند ثانیه صبر کن و دوباره تلاش کن.");
   const fields=getAuthFields();validatePassword(fields.password);
   const name=await findRegisteredMemberName(fields.name);
   setStatus("در حال ورود یا ساخت حساب برای اولین بار...");
@@ -724,8 +727,12 @@ async function init(){
   try{
     await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
     supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    const loginButton=byId("fhLogin");
+    if(loginButton){loginButton.disabled=false;loginButton.textContent="ورود";}
     await refreshSession();
   }catch(error){
+    const loginButton=byId("fhLogin");
+    if(loginButton){loginButton.disabled=true;loginButton.textContent="اتصال برقرار نشد";}
     setStatus("بخش ورود و گفت‌وگو فعلاً به سرور وصل نشد؛ نمایش اعضا همچنان فعال است. "+error.message,true);
   }
 }
