@@ -622,24 +622,157 @@ async function sendMessage(event){
   }
 }
 
+const MEDIA_BUCKET="friends-hub-media";
+const MEDIA_MAX_BYTES=100*1024*1024;
+const gallerySeen=new Set();
+
+function setMediaStatus(id,message,isError=false){
+  const el=byId(id);
+  if(el){el.textContent=message;el.style.color=isError?"#ff8c8c":"#b9d8c2";}
+}
+
+function mediaTypeFor(file){
+  if(file.type.startsWith("image/"))return "image";
+  if(file.type.startsWith("video/"))return "video";
+  if(file.type.startsWith("audio/"))return "audio";
+  return null;
+}
+
+function appendGalleryMedia(media){
+  const grid=byId("galleryGrid");
+  if(!grid||!media?.id||gallerySeen.has(media.id))return;
+  gallerySeen.add(media.id);
+  const card=document.createElement("figure");
+  card.className="gallery-item";
+  card.style.cssText="margin:0;min-width:0;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid rgba(212,175,55,.2);border-radius:14px;background:#111b2d";
+  let element;
+  if(media.media_type==="video"){
+    element=document.createElement("video");
+    element.controls=true;
+    element.playsInline=true;
+    element.preload="metadata";
+  }else{
+    element=document.createElement("img");
+    element.alt=media.name||"خاطره گروه";
+    element.loading="lazy";
+  }
+  element.src=media.public_url;
+  element.style.cssText="display:block;width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:#080e1a";
+  const caption=document.createElement("figcaption");
+  caption.textContent=media.name||"خاطره گروه";
+  caption.style.cssText="font-size:12px;color:#d9c987;overflow-wrap:anywhere";
+  card.append(element,caption);
+  grid.prepend(card);
+  const empty=byId("galleryEmpty");
+  if(empty)empty.hidden=true;
+}
+
+let musicTracks=[];
+let musicIndex=0;
+function renderPlaylist(){
+  const list=byId("playlist");
+  if(!list)return;
+  list.innerHTML="";
+  musicTracks.forEach((track,index)=>{
+    const li=document.createElement("li");
+    const button=document.createElement("button");
+    button.type="button";
+    button.textContent=(index===musicIndex?"▶ ":"♫ ")+track.name;
+    button.addEventListener("click",()=>{musicIndex=index;playMusicTrack();renderPlaylist();});
+    li.append(button);
+    list.append(li);
+  });
+}
+function playMusicTrack(autoplay=true){
+  if(!musicTracks.length)return;
+  const player=byId("audioPlayer");
+  if(!player)return;
+  const track=musicTracks[musicIndex];
+  player.src=track.public_url;
+  if(byId("songTitle"))byId("songTitle").textContent=track.name;
+  if(autoplay)player.play().catch(()=>setMediaStatus("musicStatus","برای پخش آهنگ، دکمه پخش را بزن."));
+  renderPlaylist();
+}
+
+async function loadSavedMedia(){
+  if(!supabaseClient)return;
+  setMediaStatus("galleryStatus","در حال بارگذاری خاطره‌های ذخیره‌شده...");
+  const {data,error}=await supabaseClient.from("gallery_media")
+    .select("id,name,public_url,media_type,mime_type,size_bytes,created_at")
+    .order("created_at",{ascending:true}).limit(300);
+  if(error){
+    setMediaStatus("galleryStatus","بارگذاری رسانه‌ها انجام نشد: "+error.message,true);
+    return;
+  }
+  gallerySeen.clear();
+  const grid=byId("galleryGrid");
+  if(grid)grid.innerHTML="";
+  musicTracks=[];
+  (data||[]).forEach(media=>{
+    if(media.media_type==="audio")musicTracks.push(media);
+    else appendGalleryMedia(media);
+  });
+  const empty=byId("galleryEmpty");
+  if(empty)empty.hidden=gallerySeen.size>0;
+  musicIndex=0;
+  if(musicTracks.length)playMusicTrack(false);
+  else if(byId("songTitle"))byId("songTitle").textContent="هنوز آهنگی انتخاب نشده";
+  renderPlaylist();
+  setMediaStatus("galleryStatus",(data||[]).length+" فایل ذخیره‌شده در فضای مشترک گروه");
+  setMediaStatus("musicStatus",musicTracks.length?musicTracks.length+" آهنگ ذخیره‌شده":"هنوز آهنگی ذخیره نشده");
+}
+
+async function uploadSharedMedia(file){
+  if(!currentUser){
+    throw new Error("برای افزودن عکس، فیلم یا آهنگ ابتدا وارد حساب کاربری شو.");
+  }
+  const mediaType=mediaTypeFor(file);
+  if(!mediaType)throw new Error("فقط عکس، ویدئو یا فایل صوتی قابل افزودن است.");
+  if(file.size>MEDIA_MAX_BYTES)throw new Error("حجم هر فایل باید حداکثر ۱۰۰ مگابایت باشد.");
+  if(!file.size)throw new Error("فایل انتخاب‌شده خالی است.");
+  const safeName=(file.name||"media").replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-100)||"media";
+  const random=window.crypto?.randomUUID?window.crypto.randomUUID():Date.now()+"-"+Math.random().toString(16).slice(2);
+  const path=currentUser.id+"/"+random+"-"+safeName;
+  const {error:uploadError}=await supabaseClient.storage.from(MEDIA_BUCKET).upload(path,file,{
+    cacheControl:"3600",upsert:false,contentType:file.type||"application/octet-stream"
+  });
+  if(uploadError)throw uploadError;
+  const {data:publicData}=supabaseClient.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+  const record={
+    name:file.name||safeName,
+    file_path:path,
+    public_url:publicData.publicUrl,
+    media_type:mediaType,
+    mime_type:file.type||"application/octet-stream",
+    size_bytes:file.size,
+    uploaded_by:currentUser.id
+  };
+  const {data,error}=await supabaseClient.from("gallery_media").insert(record)
+    .select("id,name,public_url,media_type,mime_type,size_bytes,created_at").single();
+  if(error)throw new Error("فایل آپلود شد اما ثبت آن در گالری انجام نشد: "+error.message);
+  if(mediaType==="audio"){
+    musicTracks.push(data);
+    musicTracks.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+    musicIndex=musicTracks.findIndex(track=>track.id===data.id);
+    playMusicTrack(false);
+    setMediaStatus("musicStatus","آهنگ با موفقیت در فضای مشترک ذخیره شد.");
+  }else{
+    appendGalleryMedia(data);
+    setMediaStatus("galleryStatus","فایل با موفقیت در گالری مشترک ذخیره شد.");
+  }
+}
+
 function setupGallery(){
   const input=byId("galleryInput");
-  const grid=byId("galleryGrid");
-  if(!input||!grid)return;
-
-  input.addEventListener("change",()=>{
-    [...input.files].forEach(file=>{
-      const url=URL.createObjectURL(file);
-      const item=document.createElement(
-        file.type.startsWith("video/")?"video":"img"
-      );
-
-      item.src=url;
-      item.controls=file.type.startsWith("video/");
-      item.style.cssText="max-width:100%;max-height:220px;border-radius:12px";
-      grid.prepend(item);
-    });
-
+  if(!input)return;
+  input.addEventListener("change",async()=>{
+    const files=[...input.files];
+    if(!files.length)return;
+    for(let i=0;i<files.length;i++){
+      setMediaStatus("galleryStatus","در حال ذخیره فایل "+(i+1)+" از "+files.length+"...");
+      try{await uploadSharedMedia(files[i]);}
+      catch(error){setMediaStatus("galleryStatus",error.message||"ذخیره فایل انجام نشد.",true);}
+    }
     input.value="";
   });
 }
@@ -647,52 +780,31 @@ function setupGallery(){
 function setupMusic(){
   const input=byId("musicInput");
   const player=byId("audioPlayer");
-  if(!input||!player)return;
-
-  let tracks=[];
-  let index=0;
-
-  function playTrack(){
-    if(!tracks.length)return;
-    player.src=tracks[index].url;
-    if(byId("songTitle"))byId("songTitle").textContent=tracks[index].name;
-    player.play().catch(()=>{});
-  }
-
-  input.addEventListener("change",()=>{
-    tracks=[...input.files]
-      .filter(f=>f.type.startsWith("audio/"))
-      .map(f=>({name:f.name,url:URL.createObjectURL(f)}));
-
-    index=0;
-    if(tracks.length)playTrack();
+  if(!player)return;
+  if(input)input.addEventListener("change",async()=>{
+    const files=[...input.files].filter(file=>file.type.startsWith("audio/"));
+    if(!files.length){setMediaStatus("musicStatus","فایل صوتی معتبری انتخاب نشده است.",true);input.value="";return;}
+    for(let i=0;i<files.length;i++){
+      setMediaStatus("musicStatus","در حال ذخیره آهنگ "+(i+1)+" از "+files.length+"...");
+      try{await uploadSharedMedia(files[i]);}
+      catch(error){setMediaStatus("musicStatus",error.message||"ذخیره آهنگ انجام نشد.",true);}
+    }
     input.value="";
   });
-
-  if(byId("playBtn")){
-    byId("playBtn").onclick=()=>{
-      if(player.paused)player.play();
-      else player.pause();
-    };
-  }
-
-  if(byId("nextBtn")){
-    byId("nextBtn").onclick=()=>{
-      if(tracks.length){
-        index=(index+1)%tracks.length;
-        playTrack();
-      }
-    };
-  }
-
-  if(byId("prevBtn")){
-    byId("prevBtn").onclick=()=>{
-      if(tracks.length){
-        index=(index-1+tracks.length)%tracks.length;
-        playTrack();
-      }
-    };
-  }
+  if(byId("playBtn"))byId("playBtn").onclick=()=>{
+    if(!musicTracks.length){setMediaStatus("musicStatus","اول یک آهنگ اضافه کن.");return;}
+    if(player.paused)player.play().catch(()=>setMediaStatus("musicStatus","پخش خودکار مسدود است؛ دوباره پخش را بزن."));
+    else player.pause();
+  };
+  if(byId("nextBtn"))byId("nextBtn").onclick=()=>{
+    if(musicTracks.length){musicIndex=(musicIndex+1)%musicTracks.length;playMusicTrack();renderPlaylist();}
+  };
+  if(byId("prevBtn"))byId("prevBtn").onclick=()=>{
+    if(musicTracks.length){musicIndex=(musicIndex-1+musicTracks.length)%musicTracks.length;playMusicTrack();renderPlaylist();}
+  };
+  player.addEventListener("ended",()=>{
+    if(musicTracks.length){musicIndex=(musicIndex+1)%musicTracks.length;playMusicTrack();}
+  });
 }
 
 async function init(){
@@ -730,6 +842,7 @@ async function init(){
     const loginButton=byId("fhLogin");
     if(loginButton){loginButton.disabled=false;loginButton.textContent="ورود";}
     await refreshSession();
+    await loadSavedMedia();
   }catch(error){
     const loginButton=byId("fhLogin");
     if(loginButton){loginButton.disabled=true;loginButton.textContent="اتصال برقرار نشد";}
