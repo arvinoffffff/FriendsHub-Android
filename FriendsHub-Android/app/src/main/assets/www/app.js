@@ -176,7 +176,7 @@ function createAuthPanel(){
     if(email.hidden){
       email.hidden=false;
       email.focus();
-      setStatus("برای ثبت‌نام اولیه یا تکمیل حساب تأییدنشده، ایمیل را یک‌بار وارد کن؛ تأیید ایمیل لازم نیست.");
+      setStatus("برای ثبت‌نام یا تکمیل حساب، ایمیل فقط یک‌بار لازم است؛ ورودهای بعدی با نام و رمز انجام می‌شود.");
       return;
     }
     signup();
@@ -210,20 +210,17 @@ function readableAuthError(error){
 async function callMemberAuth(action,fields){
   const response=await fetch(SUPABASE_URL+"/functions/v1/member-auth",{
     method:"POST",
-    headers:{
-      "Content-Type":"application/json",
-      "apikey":SUPABASE_KEY
-    },
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},
     body:JSON.stringify({action,...fields})
   });
   let result={};
   try{result=await response.json();}catch(_){}
   if(!response.ok||result.error){
-    throw new Error(result.error||"ورود یا ثبت‌نام انجام نشد؛ دوباره تلاش کن.");
+    const error=new Error(result.error||"عملیات ورود انجام نشد.");
+    error.code=result.code||"";
+    throw error;
   }
-  if(!result.access_token||!result.refresh_token){
-    throw new Error("پاسخ ورود از سرور کامل نبود. دوباره تلاش کن.");
-  }
+  if(!result.access_token||!result.refresh_token)throw new Error("پاسخ ورود از سرور کامل نبود.");
   const {error}=await supabaseClient.auth.setSession({
     access_token:result.access_token,
     refresh_token:result.refresh_token
@@ -268,16 +265,37 @@ async function signup(){
     const fields=getAuthFields();
     validatePassword(fields.password);
     if(!fields.email)throw new Error("برای ثبت‌نام اولیه، ایمیل را وارد کن.");
+    const registeredName=await findRegisteredMemberName(fields.name);
 
-    setStatus("در حال بررسی نام و ساخت حساب...");
-    await callMemberAuth("signup",{
-      name:fields.name,
+    setStatus("در حال تکمیل حساب...");
+    try{
+      await callMemberAuth("link",{
+        name:registeredName,email:fields.email,password:fields.password
+      });
+      const {data}=await supabaseClient.auth.getUser();
+      await ensureProfile(data.user,registeredName);
+      byId("fhEmail").hidden=true;
+      await refreshSession();
+      setStatus("حساب با موفقیت تکمیل شد. از این به بعد فقط با نام و رمز وارد می‌شوی.");
+      return;
+    }catch(linkError){
+      if(linkError.code!=="NO_ACCOUNT")throw linkError;
+    }
+
+    setStatus("در حال ساخت حساب جدید...");
+    const {data,error}=await supabaseClient.auth.signUp({
       email:fields.email,
       password:fields.password
     });
+    if(error)throw error;
+    if(!data.session){
+      setStatus("حساب ساخته شد. ایمیل را تأیید کن؛ سپس یک‌بار از همین بخش «ثبت‌نام / تکمیل حساب» استفاده کن تا نامت به حساب وصل شود.");
+      return;
+    }
+    await ensureProfile(data.user,registeredName);
     byId("fhEmail").hidden=true;
     await refreshSession();
-    setStatus("حساب با موفقیت فعال شد؛ از این به بعد فقط با نام و رمز وارد می‌شوی.");
+    setStatus("ثبت‌نام موفق بود.");
   }catch(error){
     setStatus(readableAuthError(error),true);
   }
@@ -288,12 +306,8 @@ async function login(){
     const fields=getAuthFields();
     if(!fields.name)throw new Error("نامت را از فهرست اعضا وارد کن.");
     validatePassword(fields.password);
-
     setStatus("در حال ورود با نام عضو...");
-    await callMemberAuth("login",{
-      name:fields.name,
-      password:fields.password
-    });
+    await callMemberAuth("login",{name:fields.name,password:fields.password});
     await refreshSession();
     setStatus("با موفقیت وارد شدی.");
   }catch(error){
