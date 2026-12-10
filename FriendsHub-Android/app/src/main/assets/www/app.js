@@ -190,17 +190,48 @@ function readableAuthError(error){
     return "نام نمایشی معتبر نیست یا قبلاً ثبت شده است. نام را دقیقاً از فهرست اعضا انتخاب کن.";
   }
   return message||"عملیات انجام نشد؛ دوباره تلاش کن.";
-}async function signup(){
+}
+
+function normalizeMemberName(name){
+  return String(name||"")
+    .normalize("NFKC")
+    .replace(/[يى]/g,"ی")
+    .replace(/ك/g,"ک")
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
+    .replace(/\\s+/g," ")
+    .trim();
+}
+
+async function findRegisteredMemberName(inputName){
+  const normalized=normalizeMemberName(inputName);
+  if(!normalized)throw new Error("نام نمایشی را وارد کن.");
+
+  const {data,error}=await supabaseClient
+    .from("members")
+    .select("name");
+
+  if(error)throw error;
+
+  const match=(data||[]).find(member=>
+    normalizeMemberName(member.name)===normalized
+  );
+
+  if(!match){
+    throw new Error("این نام در فهرست اعضای ثبت‌شده Friends Hub پیدا نشد.");
+  }
+
+  return match.name;
+}
+
+async function signup(){
   try{
     const fields=getAuthFields();
     validateCredentials(fields);
 
-    if(!members.some(m=>m.name===fields.name)){
-      throw new Error("نام نمایشی باید دقیقاً نام یکی از اعضا باشد.");
-    }
+    setStatus("در حال بررسی نام عضو...");
+    const registeredName=await findRegisteredMemberName(fields.name);
 
     setStatus("در حال ساخت حساب...");
-
     const {data,error}=await supabaseClient.auth.signUp({
       email:fields.email,
       password:fields.password
@@ -209,11 +240,11 @@ function readableAuthError(error){
     if(error)throw error;
 
     if(!data.session){
-      setStatus("حساب ساخته شد. ایمیلت را تأیید کن و سپس وارد شو.");
+      setStatus("حساب ساخته شد. ایمیلت را تأیید کن و سپس با همین نام وارد شو.");
       return;
     }
 
-    await ensureProfile(data.user,fields.name);
+    await ensureProfile(data.user,registeredName);
     await refreshSession();
     setStatus("ثبت‌نام موفق بود.");
   }catch(error){
@@ -244,10 +275,7 @@ async function login(){
     if(profileError)throw profileError;
 
     if(!profile){
-      const name=fields.name;
-      if(!members.some(m=>m.name===name)){
-        throw new Error("نام نمایشی معتبر وارد کن.");
-      }
+      const name=await findRegisteredMemberName(fields.name);
       await ensureProfile(data.user,name);
     }else{
       currentProfile=profile;
