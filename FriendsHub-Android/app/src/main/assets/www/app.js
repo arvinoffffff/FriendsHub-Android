@@ -216,6 +216,8 @@ async function refreshSession(){
   }
 
   renderMembers();
+  updateMemberTools();
+  if(currentUser)await loadMembers();
 }async function loadMembers(){
   if(!supabaseClient)return;
   const {data,error}=await supabaseClient.from("members").select("id,name,role,bio,avatar_url").order("created_at",{ascending:true});
