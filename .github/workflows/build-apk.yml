@@ -49,6 +49,9 @@ jobs:
           node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.friendshub.mobile',appName:'Friends Hub',webDir:'www',server:{androidScheme:'https'}},null,2))"
           mkdir -p www
           cp -R FriendsHub-Android/app/src/main/assets/www/. www/
+          node --check www/app.js
+          node --check www/v2.js
+          node --check www/public-calls.js
           npx cap add android
           mkdir -p assets
           npm install --save-dev sharp @capacitor/assets
@@ -60,7 +63,17 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew --no-daemon clean assembleDebug
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt/3"
+            if ./gradlew --no-daemon --max-workers=2 clean assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed; waiting before retrying dependency downloads..."
+              sleep 25
+            fi
+          done
+          exit 1
 
       - name: Verify APK
         run: |
