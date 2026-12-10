@@ -191,7 +191,7 @@ e.preventDefault();const input=$("fhArcadeChatInput"),content=input.value.trim()
 const r=await db.from("game_chat").insert({room_id:activeRoom.id,user_id:me.id,display_name:myProfile.display_name,content}).select().single();
 if(r.error){$("fhArcadeFeedback").textContent="پیام ارسال نشد: "+r.error.message;return;}appendRoomChat(r.data);input.value="";
 }
-async function leaveRoom(){if(roomChannel){await db.removeChannel(roomChannel);roomChannel=null;}activeRoom=null;roomPlayers=[];$("fhArcadeRoom").hidden=true;say("از اتاق بازی خارج شدی.");}
+async function leaveRoom(){if(activeRoom)await db.rpc("fh_leave_game_room",{p_room_id:activeRoom.id});if(roomChannel){await db.removeChannel(roomChannel);roomChannel=null;}activeRoom=null;roomPlayers=[];$("fhArcadeRoom").hidden=true;say("از اتاق بازی خارج شدی.");}
 function startSolo(type){
 soloState={type,round:0,score:0,locked:false,board:Array(9).fill(""),target:Math.floor(Math.random()*100)+1,min:1,max:100,attempts:0,me:0,cpu:0};
 $("fhArcadeRoom").hidden=true;$("fhArcadeSolo").hidden=false;
@@ -240,7 +240,7 @@ const b=$("miniGameBtn");if(b)b.onclick=inviteFromProfile;
 }
 function boot(){
 addCss();
-const timer=setInterval(()=>{if($("gameCenter")&&session()){buildCenter();clearInterval(timer);}else if($("gameCenter")&&!session()){buildCenter();}},250);
+const timer=setInterval(()=>{if($("gameCenter")&&session()){buildCenter();clearInterval(timer);}else if($("gameCenter")&&!session()){buildCenter();clearInterval(timer);}},250);
 setTimeout(()=>clearInterval(timer),20000);
 const after=()=>{setTimeout(bindInvite,0);};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",after);else after();
 new MutationObserver(bindInvite).observe(document.body,{childList:true,subtree:true});
