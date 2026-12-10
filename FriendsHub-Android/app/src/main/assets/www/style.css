@@ -131,3 +131,13 @@ footer small { font-size: 11px; }
   .record-art { flex-basis: 58px; height: 58px; font-size: 25px; }
   .player-buttons button { flex: 1; padding-inline: 6px; font-size: 12px; }
 }
+/* مدیریت اعضا */
+.member-admin-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px}
+.member-admin-tools[hidden]{display:none!important}
+.member-admin-tools button{border:1px solid rgba(212,175,55,.5);border-radius:11px;padding:10px 17px;background:linear-gradient(135deg,#b38b32,#e5c76c);color:#17191f;font-weight:700;cursor:pointer}
+.member-admin-tools span{font-size:11px;color:#969baa}
+.member-form{display:grid;gap:12px;text-align:right}
+.member-form label{display:grid;gap:5px;color:#d9dbe2;font-size:13px}
+.member-form input,.member-form textarea{width:100%;min-width:0;padding:11px;border:1px solid #363e50;border-radius:9px;background:#252b3a;color:#fff}
+.member-form textarea{resize:vertical}
+.member-form .primary-button{margin-top:5px}
