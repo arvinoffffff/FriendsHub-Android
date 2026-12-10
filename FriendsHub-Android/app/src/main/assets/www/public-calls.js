@@ -44,6 +44,7 @@
           <div class="fh-call-controls">
             <button id="fhCallMic" type="button" class="fh-call-control">🎙️ میکروفون روشن</button>
             <button id="fhCallCamera" type="button" class="fh-call-control">📷 دوربین روشن</button>
+            <button id="fhCallAudioUnlock" type="button" class="fh-call-control" hidden>🔊 فعال‌سازی صدای اعضا</button>
             <button id="fhCallLeave" type="button" class="fh-call-leave">خروج از تماس</button>
           </div>
         </footer>
@@ -51,6 +52,7 @@
     document.body.append(modal);
     modal.querySelectorAll("[data-fh-call-close]").forEach(el => el.addEventListener("click", leaveCall));
     $("fhCallLeave").addEventListener("click", leaveCall);
+    $("fhCallAudioUnlock").addEventListener("click", enableRemoteAudio);
     $("fhCallMic").addEventListener("click", toggleMic);
     $("fhCallCamera").addEventListener("click", toggleCamera);
   }
@@ -109,9 +111,13 @@
     video.autoplay = true;
     video.playsInline = true;
     video.muted = local;
+    video.setAttribute("playsinline", "");
     const audio = document.createElement("audio");
     audio.autoplay = true;
     audio.playsInline = true;
+    audio.muted = false;
+    audio.volume = 1;
+    audio.setAttribute("playsinline", "");
     const avatar = document.createElement("div");
     avatar.className = "fh-call-avatar";
     avatar.textContent = (name || "؟").trim().slice(0, 1);
@@ -127,14 +133,41 @@
     const tile = addParticipantTile(id, name, local);
     const video = tile.querySelector("video");
     const audio = tile.querySelector("audio");
-    video.srcObject = stream;
-    if (!local) audio.srcObject = stream;
     const hasVideo = stream.getVideoTracks().some(track => track.readyState === "live");
+    video.srcObject = stream;
+    audio.srcObject = (!local && !hasVideo) ? stream : null;
     video.hidden = !hasVideo;
     audio.hidden = local || hasVideo;
     tile.classList.toggle("audio-only", !hasVideo);
-    if (hasVideo) video.play().catch(() => {});
-    if (!local && !hasVideo) audio.play().catch(() => {});
+    if (!local) {
+      const unlock = $("fhCallAudioUnlock");
+      if (unlock) unlock.hidden = false;
+      const media = hasVideo ? video : audio;
+      media.muted = false;
+      media.volume = 1;
+      media.play().catch(() => {
+        if (unlock) unlock.hidden = false;
+        setStatus("برای شنیدن صدای اعضا، دکمه «فعال‌سازی صدای اعضا» را بزن.", true);
+      });
+    }
+  }
+
+ 
+  async function enableRemoteAudio() {
+    let failed = 0;
+    for (const [peerId] of peers) {
+      const tile = document.getElementById("fh-call-tile-" + peerId);
+      if (!tile) continue;
+      const video = tile.querySelector("video");
+      const audio = tile.querySelector("audio");
+      const media = video && !video.hidden ? video : audio;
+      if (!media || !media.srcObject) continue;
+      media.muted = false;
+      media.volume = 1;
+      try { await media.play(); } catch (_) { failed++; }
+    }
+    if (failed) setStatus("پخش صدا هنوز مسدود است؛ مجوز صدای مرورگر یا تنظیم صدای دستگاه را بررسی کن.", true);
+    else setStatus("پخش صدای اعضا فعال شد.");
   }
 
   function removeParticipant(id) {
@@ -392,6 +425,7 @@
       $("fhCallCamera").textContent = "📷 دوربین روشن";
       $("fhCallCamera").hidden = false;
     }
+    if ($("fhCallAudioUnlock")) $("fhCallAudioUnlock").hidden = true;
   }
 
   function leaveCall() {
