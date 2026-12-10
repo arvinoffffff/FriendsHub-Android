@@ -155,3 +155,34 @@ footer small { font-size: 11px; }
 .public-chat-form button{border:1px solid rgba(212,175,55,.35);background:linear-gradient(135deg,#b38b32,#e5c76c);color:#17191f;border-radius:9px;padding:8px 18px;font-weight:700;cursor:pointer}
 .public-chat-form button:disabled{opacity:.5;cursor:not-allowed}
 .public-chat-status{font-size:11px;color:#969baa;margin:8px 3px 0}
+
+
+/* Compact navigation and quick access */
+.main-nav{
+  position:sticky;top:0;z-index:500;
+  display:flex;align-items:center;justify-content:flex-start;
+  gap:8px;padding:9px 12px;
+  overflow-x:auto;white-space:nowrap;scrollbar-width:none;
+  background:rgba(16,19,29,.96);backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(212,175,55,.2);
+}
+.main-nav::-webkit-scrollbar{display:none}
+.main-nav a{flex:0 0 auto;padding:7px 12px;border-radius:10px;font-size:12px}
+.main-nav a:active,.main-nav a:focus-visible{background:#29344a;color:#e5c76c}
+.content-section,[id]{scroll-margin-top:76px}
+.fh-call-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;padding:13px 15px;border:1px solid rgba(212,175,55,.25);border-radius:14px;background:#141d2d}
+.fh-call-bar>div:first-child{display:grid;gap:2px}
+.fh-call-bar strong{color:#f2d77f;font-size:14px}
+.fh-call-bar small{color:#aab2c2;font-size:11px}
+.fh-call-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){
+  .hero{min-height:235px;padding:22px 14px}
+  .hero h1{font-size:clamp(28px,8vw,42px)}
+  .hero-subtitle{font-size:13px}
+  .main-nav{gap:5px;padding:7px 8px}
+  .main-nav a{padding:7px 10px;font-size:11px}
+  .content-section{padding:24px 14px;margin:12px auto}
+  .fh-call-bar{align-items:stretch}
+  .fh-call-actions{display:grid;grid-template-columns:1fr 1fr}
+  .fh-call-actions button{width:100%;padding:10px 6px;font-size:12px}
+}
