@@ -162,20 +162,7 @@ function createAuthPanel(){
     button.style.cssText="padding:10px 18px;margin:4px;border:0;border-radius:9px;background:#d6b85c;color:#152039;font-weight:bold";
   });
 
-  byId("fhLogin").addEventListener("click",()=>{
-    byId("fhEmail").hidden=true;
-    login();
-  });
-  byId("fhSignup").addEventListener("click",()=>{
-    const email=byId("fhEmail");
-    if(email.hidden){
-      email.hidden=false;
-      email.focus();
-      setStatus("برای ثبت‌نام یا تکمیل حساب، ایمیل فقط یک‌بار لازم است؛ ورودهای بعدی با نام و رمز انجام می‌شود.");
-      return;
-    }
-    signup();
-  });
+  byId("fhLogin").addEventListener("click",login);
   byId("fhLogout").addEventListener("click",logout);
 }
 
@@ -288,10 +275,7 @@ function isGroupAdmin(){
   if(!currentUser) return false;
   // شناسهٔ حساب مالک اولویت دارد؛ نام «آروین» فقط مسیر جایگزین برای
   // زمانی است که APK/دیتابیس با شناسهٔ قدیمی مالک ساخته شده باشد.
-  const ownerById=currentUser.id===GROUP_OWNER_USER_ID;
-  const ownerByRegisteredName=!!currentProfile &&
-    normalizeMemberName(currentProfile.display_name)==="آروین";
-  return ownerById || ownerByRegisteredName;
+  return currentUser.id===GROUP_OWNER_USER_ID;
 }
 function subscribeMembers(){
   if(!supabaseClient || membersChannel)return;
