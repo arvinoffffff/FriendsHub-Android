@@ -148,14 +148,15 @@ function createAuthPanel(){
 
   panel.innerHTML=`
     <h3 style="color:#e5c76b">ورود اعضای Friends Hub</h3>
-    <input id="fhName" placeholder="نام نمایشی" style="padding:12px;margin:4px">
-    <input id="fhEmail" type="email" placeholder="ایمیل" style="padding:12px;margin:4px">
-    <input id="fhPassword" type="password" placeholder="رمز عبور" style="padding:12px;margin:4px">
-    <small style="display:block;color:#d9c987;margin:6px 4px">هر نام عضو فقط برای یک حساب قابل ثبت است و پس از ثبت قفل می‌شود.</small>
+    <input id="fhName" list="fhMemberNames" placeholder="نام عضو (دقیقاً مطابق فهرست)" style="padding:12px;margin:4px;width:min(100%,320px);box-sizing:border-box">
+    <datalist id="fhMemberNames"></datalist>
+    <input id="fhEmail" type="email" placeholder="ایمیل (فقط برای ثبت‌نام اولیه)" hidden style="padding:12px;margin:4px;width:min(100%,320px);box-sizing:border-box">
+    <input id="fhPassword" type="password" placeholder="رمز عبور" autocomplete="current-password" style="padding:12px;margin:4px;width:min(100%,320px);box-sizing:border-box">
+    <small style="display:block;color:#d9c987;margin:6px 4px">برای ورود فقط نام عضو و رمز عبور لازم است. ایمیل فقط یک‌بار هنگام ساخت یا تکمیل حساب پرسیده می‌شود.</small>
     <br>
-    <button id="fhLogin">ورود</button>
-    <button id="fhSignup">ثبت‌نام</button>
-    <button id="fhLogout" hidden>خروج</button>
+    <button id="fhLogin" type="button">ورود</button>
+    <button id="fhSignup" type="button">ثبت‌نام / تکمیل حساب</button>
+    <button id="fhLogout" type="button" hidden>خروج</button>
     <p id="fhStatus"></p>
   `;
 
@@ -166,8 +167,20 @@ function createAuthPanel(){
     button.style.cssText="padding:10px 18px;margin:4px;border:0;border-radius:9px;background:#d6b85c;color:#152039;font-weight:bold";
   });
 
-  byId("fhLogin").addEventListener("click",login);
-  byId("fhSignup").addEventListener("click",signup);
+  byId("fhLogin").addEventListener("click",()=>{
+    byId("fhEmail").hidden=true;
+    login();
+  });
+  byId("fhSignup").addEventListener("click",()=>{
+    const email=byId("fhEmail");
+    if(email.hidden){
+      email.hidden=false;
+      email.focus();
+      setStatus("برای ثبت‌نام اولیه یا تکمیل حساب تأییدنشده، ایمیل را یک‌بار وارد کن؛ تأیید ایمیل لازم نیست.");
+      return;
+    }
+    signup();
+  });
   byId("fhLogout").addEventListener("click",logout);
 }
 
@@ -179,19 +192,44 @@ function getAuthFields(){
   };
 }
 
-function validateCredentials({email,password}){
-  if(!email||!password)throw new Error("ایمیل و رمز عبور را وارد کن.");
+function validatePassword(password){
+  if(!password)throw new Error("رمز عبور را وارد کن.");
   if(password.length<6)throw new Error("رمز عبور باید حداقل ۶ نویسه باشد.");
 }
 function readableAuthError(error){
   const message=String(error?.message||"");
   if(error?.code==="23505"||message.includes("profiles_display_name_unique_idx")){
-    return "این نام قبلاً برای یک حساب ثبت شده است. اگر حساب خودت است وارد شو؛ در غیر این صورت نام دیگری انتخاب کن.";
+    return "این نام قبلاً برای یک حساب ثبت شده است. از گزینه ورود استفاده کن.";
   }
   if(error?.code==="P0001"||message.includes("نام نمایشی")){
     return "نام نمایشی معتبر نیست یا قبلاً ثبت شده است. نام را دقیقاً از فهرست اعضا انتخاب کن.";
   }
   return message||"عملیات انجام نشد؛ دوباره تلاش کن.";
+}
+
+async function callMemberAuth(action,fields){
+  const response=await fetch(SUPABASE_URL+"/functions/v1/member-auth",{
+    method:"POST",
+    headers:{
+      "Content-Type":"application/json",
+      "apikey":SUPABASE_KEY
+    },
+    body:JSON.stringify({action,...fields})
+  });
+  let result={};
+  try{result=await response.json();}catch(_){}
+  if(!response.ok||result.error){
+    throw new Error(result.error||"ورود یا ثبت‌نام انجام نشد؛ دوباره تلاش کن.");
+  }
+  if(!result.access_token||!result.refresh_token){
+    throw new Error("پاسخ ورود از سرور کامل نبود. دوباره تلاش کن.");
+  }
+  const {error}=await supabaseClient.auth.setSession({
+    access_token:result.access_token,
+    refresh_token:result.refresh_token
+  });
+  if(error)throw error;
+  return result;
 }
 
 function normalizeMemberName(name){
@@ -228,27 +266,18 @@ async function findRegisteredMemberName(inputName){
 async function signup(){
   try{
     const fields=getAuthFields();
-    validateCredentials(fields);
+    validatePassword(fields.password);
+    if(!fields.email)throw new Error("برای ثبت‌نام اولیه، ایمیل را وارد کن.");
 
-    setStatus("در حال بررسی نام عضو...");
-    const registeredName=await findRegisteredMemberName(fields.name);
-
-    setStatus("در حال ساخت حساب...");
-    const {data,error}=await supabaseClient.auth.signUp({
+    setStatus("در حال بررسی نام و ساخت حساب...");
+    await callMemberAuth("signup",{
+      name:fields.name,
       email:fields.email,
       password:fields.password
     });
-
-    if(error)throw error;
-
-    if(!data.session){
-      setStatus("حساب ساخته شد. ایمیلت را تأیید کن و سپس با همین نام وارد شو.");
-      return;
-    }
-
-    await ensureProfile(data.user,registeredName);
+    byId("fhEmail").hidden=true;
     await refreshSession();
-    setStatus("ثبت‌نام موفق بود.");
+    setStatus("حساب با موفقیت فعال شد؛ از این به بعد فقط با نام و رمز وارد می‌شوی.");
   }catch(error){
     setStatus(readableAuthError(error),true);
   }
@@ -257,32 +286,14 @@ async function signup(){
 async function login(){
   try{
     const fields=getAuthFields();
-    validateCredentials(fields);
+    if(!fields.name)throw new Error("نامت را از فهرست اعضا وارد کن.");
+    validatePassword(fields.password);
 
-    setStatus("در حال ورود...");
-
-    const {data,error}=await supabaseClient.auth.signInWithPassword({
-      email:fields.email,
+    setStatus("در حال ورود با نام عضو...");
+    await callMemberAuth("login",{
+      name:fields.name,
       password:fields.password
     });
-
-    if(error)throw error;
-
-    const {data:profile,error:profileError}=await supabaseClient
-      .from("profiles")
-      .select("id,display_name")
-      .eq("id",data.user.id)
-      .maybeSingle();
-
-    if(profileError)throw profileError;
-
-    if(!profile){
-      const name=await findRegisteredMemberName(fields.name);
-      await ensureProfile(data.user,name);
-    }else{
-      currentProfile=profile;
-    }
-
     await refreshSession();
     setStatus("با موفقیت وارد شدی.");
   }catch(error){
@@ -353,6 +364,8 @@ async function refreshSession(){
     const defaults=members.filter(m=>!savedNames.has(m.name));
     members=[...data.map(m=>({...m,seed:m.name})),...defaults];
     renderMembers();
+    const options=byId("fhMemberNames");
+    if(options)options.innerHTML=members.map(member=>'<option value="'+escapeHTML(member.name)+'"></option>').join("");
   }
 }
 function isGroupAdmin(){
