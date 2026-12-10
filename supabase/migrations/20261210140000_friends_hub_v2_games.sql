@@ -31,10 +31,13 @@ drop policy if exists "Authenticated can read game players" on public.game_playe
 create policy "Authenticated can read game players" on public.game_players for select to authenticated using (true);
 drop policy if exists "Users join as themselves" on public.game_players;
 create policy "Users join as themselves" on public.game_players for insert to authenticated with check (auth.uid()=user_id);
-drop policy if exists "Users update own game player row" on public.game_players;
-create policy "Users update own game player row" on public.game_players for update to authenticated using (auth.uid()=user_id) with check (auth.uid()=user_id);
-create or replace function public.fh_submit_game_answer(p_room_id uuid,p_answer_index integer)
-returns void language plpgsql security definer set search_path=public as $$
+grant select,insert,update on public.game_rooms to authenticated;
+grant select,insert on public.game_players to authenticated;
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+create or replace function private.fh_submit_game_answer_impl(p_room_id uuid,p_answer_index integer)
+returns void language plpgsql security definer set search_path='' as $
 declare r public.game_rooms%rowtype; p public.game_players%rowtype; correct integer;
 begin
   if auth.uid() is null then raise exception 'ورود لازم است'; end if;
@@ -48,7 +51,14 @@ begin
   update public.game_players set answer_index=p_answer_index,answered_round=r.round,
     score=score+case when p_answer_index=correct then 1 else 0 end
     where room_id=p_room_id and user_id=auth.uid();
-end $$;
+end $;
+revoke all on function private.fh_submit_game_answer_impl(uuid,integer) from public;
+grant execute on function private.fh_submit_game_answer_impl(uuid,integer) to authenticated;
+create or replace function public.fh_submit_game_answer(p_room_id uuid,p_answer_index integer)
+returns void language sql security invoker set search_path=public as $
+  select private.fh_submit_game_answer_impl(p_room_id,p_answer_index);
+$;
+revoke all on function public.fh_submit_game_answer(uuid,integer) from public;
 grant execute on function public.fh_submit_game_answer(uuid,integer) to authenticated;
 do $$ begin
   if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='game_rooms') then alter publication supabase_realtime add table public.game_rooms; end if;
