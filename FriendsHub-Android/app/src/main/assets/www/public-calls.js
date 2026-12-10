@@ -433,10 +433,9 @@
   }
 
   function bindButtons() {
-    const audio = $("fhPublicAudio");
-    const video = $("fhPublicVideo");
-    if (audio) audio.onclick = () => start("audio");
-    if (video) video.onclick = () => start("video");
+    // دکمه‌های تماس عمومی در v2.js به اتاق Jitsi وصل می‌شوند.
+    // عمداً handler آن‌ها را با WebRTC داخلی جایگزین نمی‌کنیم؛
+    // پیاده‌سازی قبلی باعث اتصال ظاهری بدون صدای پایدار می‌شد.
   }
 
   function init() {
