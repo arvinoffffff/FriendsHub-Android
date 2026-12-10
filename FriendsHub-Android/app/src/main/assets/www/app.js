@@ -1,0 +1,568 @@
+// FRIENDS HUB — Online Chat
+"use strict";
+
+const SUPABASE_URL = "https://akednqaatzeqjcxmzlcv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ZabQKp46Cge7KLzOiRpU4A_4sTyN_mi";
+
+const members = [
+  {name:"آروین",role:"مالک گروه",bio:"مدیر و سازنده Friends Hub",seed:"Arvin"},
+  {name:"ماهِد",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"Mahad"},
+  {name:"مهدیرضا",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"MehdiReza"},
+  {name:"محمد امین",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"MohammadAmin"},
+  {name:"محمد مهدی",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"MohammadMahdi"},
+  {name:"ماهان",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"Mahan"},
+  {name:"سبحان",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"Sobhan"},
+  {name:"عرفان",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"Erfan"},
+  {name:"طاها",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"Taha"},
+  {name:"مهدی داوود",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"MehdiDavood"},
+  {name:"ابراهیم",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"Ebrahim"}
+];
+
+let supabaseClient=null;
+let currentUser=null;
+let currentProfile=null;
+let activeMember=null;
+let realtimeChannel=null;
+let callWindow=null;
+
+function byId(id){return document.getElementById(id);}
+function avatarDataUrl(member){
+const initials=member.name.trim().split(/\s+/).map(part=>part[0]||"").slice(0,2).join("");
+const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="64" fill="#252d40"/><circle cx="64" cy="64" r="58" fill="none" stroke="#c6a34a" stroke-width="3"/><text x="64" y="78" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="48" font-weight="700" fill="#e5c76c">${initials}</text></svg>`;
+return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
+}
+
+function escapeHTML(value){
+  return String(value??"").replace(/[&<>"']/g,ch=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[ch]));
+}
+
+function setStatus(message,isError=false){
+  const el=byId("fhStatus");
+  if(el){
+    el.textContent=message;
+    el.style.color=isError?"#ff8c8c":"#b9d8c2";
+  }
+}
+
+function loadScript(src){
+  return new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src=src;
+    script.onload=resolve;
+    script.onerror=reject;
+    document.head.appendChild(script);
+  });
+}
+
+function createAuthPanel(){
+  if(byId("fhAuthPanel"))return;
+  const panel=document.createElement("section");
+  panel.id="fhAuthPanel";
+  panel.dir="rtl";
+  panel.style.cssText="max-width:760px;margin:18px auto;padding:18px;border:1px solid rgba(212,175,55,.45);border-radius:16px;background:#101b32;color:#fff;font-family:inherit;box-sizing:border-box";
+
+  panel.innerHTML=`
+    <h3 style="color:#e5c76b">ورود اعضای Friends Hub</h3>
+    <input id="fhName" placeholder="نام نمایشی" style="padding:12px;margin:4px">
+    <input id="fhEmail" type="email" placeholder="ایمیل" style="padding:12px;margin:4px">
+    <input id="fhPassword" type="password" placeholder="رمز عبور" style="padding:12px;margin:4px">
+    <br>
+    <button id="fhLogin">ورود</button>
+    <button id="fhSignup">ثبت‌نام</button>
+    <button id="fhLogout" hidden>خروج</button>
+    <p id="fhStatus"></p>
+  `;
+
+  const main=document.querySelector("main")||document.body;
+  main.prepend(panel);
+
+  panel.querySelectorAll("button").forEach(button=>{
+    button.style.cssText="padding:10px 18px;margin:4px;border:0;border-radius:9px;background:#d6b85c;color:#152039;font-weight:bold";
+  });
+
+  byId("fhLogin").addEventListener("click",login);
+  byId("fhSignup").addEventListener("click",signup);
+  byId("fhLogout").addEventListener("click",logout);
+}
+
+function getAuthFields(){
+  return {
+    name:byId("fhName").value.trim(),
+    email:byId("fhEmail").value.trim().toLowerCase(),
+    password:byId("fhPassword").value
+  };
+}
+
+function validateCredentials({email,password}){
+  if(!email||!password)throw new Error("ایمیل و رمز عبور را وارد کن.");
+  if(password.length<6)throw new Error("رمز عبور باید حداقل ۶ نویسه باشد.");
+}async function signup(){
+  try{
+    const fields=getAuthFields();
+    validateCredentials(fields);
+
+    if(!members.some(m=>m.name===fields.name)){
+      throw new Error("نام نمایشی باید دقیقاً نام یکی از اعضا باشد.");
+    }
+
+    setStatus("در حال ساخت حساب...");
+
+    const {data,error}=await supabaseClient.auth.signUp({
+      email:fields.email,
+      password:fields.password
+    });
+
+    if(error)throw error;
+
+    if(!data.session){
+      setStatus("حساب ساخته شد. ایمیلت را تأیید کن و سپس وارد شو.");
+      return;
+    }
+
+    await ensureProfile(data.user,fields.name);
+    await refreshSession();
+    setStatus("ثبت‌نام موفق بود.");
+  }catch(error){
+    setStatus(error.message,true);
+  }
+}
+
+async function login(){
+  try{
+    const fields=getAuthFields();
+    validateCredentials(fields);
+
+    setStatus("در حال ورود...");
+
+    const {data,error}=await supabaseClient.auth.signInWithPassword({
+      email:fields.email,
+      password:fields.password
+    });
+
+    if(error)throw error;
+
+    const {data:profile,error:profileError}=await supabaseClient
+      .from("profiles")
+      .select("id,display_name")
+      .eq("id",data.user.id)
+      .maybeSingle();
+
+    if(profileError)throw profileError;
+
+    if(!profile){
+      const name=fields.name;
+      if(!members.some(m=>m.name===name)){
+        throw new Error("نام نمایشی معتبر وارد کن.");
+      }
+      await ensureProfile(data.user,name);
+    }else{
+      currentProfile=profile;
+    }
+
+    await refreshSession();
+    setStatus("با موفقیت وارد شدی.");
+  }catch(error){
+    setStatus(error.message,true);
+  }
+}
+
+async function ensureProfile(user,name){
+  const {data,error}=await supabaseClient
+    .from("profiles")
+    .upsert({id:user.id,display_name:name},{onConflict:"id"})
+    .select()
+    .single();
+
+  if(error)throw error;
+  currentProfile=data;
+}
+
+async function logout(){
+  const {error}=await supabaseClient.auth.signOut();
+  if(error)setStatus(error.message,true);
+  else{
+    currentUser=null;
+    currentProfile=null;
+    activeMember=null;
+    if(realtimeChannel)await supabaseClient.removeChannel(realtimeChannel);
+    setStatus("از حساب خارج شدی.");
+    await refreshSession();
+  }
+}
+
+async function refreshSession(){
+  const {data}=await supabaseClient.auth.getSession();
+  currentUser=data.session?.user||null;
+
+  if(currentUser){
+    const {data:profile}=await supabaseClient
+      .from("profiles")
+      .select("id,display_name")
+      .eq("id",currentUser.id)
+      .maybeSingle();
+
+    currentProfile=profile;
+  }else{
+    currentProfile=null;
+  }
+
+  byId("fhLogout").hidden=!currentUser;
+ byId("fhName").disabled=false;
+
+  if(currentProfile){
+    byId("fhName").value=currentProfile.display_name;
+  }
+
+  renderMembers();
+}function renderMembers(){
+  const grid=byId("membersGrid");
+  if(!grid)return;
+
+  grid.innerHTML=members.map(member=>`
+    <button type="button" class="member-card" data-member="${escapeHTML(member.name)}" aria-label="نمایش پروفایل ${escapeHTML(member.name)}">
+      <img class="member-avatar" src="${avatarDataUrl(member)}"
+      alt="تصویر نمایه ${escapeHTML(member.name)}" loading="lazy">
+      <h3>${escapeHTML(member.name)}</h3>
+      <p>${escapeHTML(member.role)}</p>
+    </button>
+  `).join("");
+
+  grid.querySelectorAll("[data-member]").forEach(card=>{
+    card.addEventListener("click",()=>{
+      openMember(card.dataset.member);
+    });
+  });
+}
+
+function openMember(name){
+  const member=members.find(m=>m.name===name);
+  if(!member)return;
+
+  activeMember=member;
+
+  const avatarBox=byId("profileAvatar");
+  if(avatarBox){
+    avatarBox.innerHTML="";
+    const avatar=document.createElement("img");
+    avatar.src=`${avatarDataUrl(member)}`;
+    avatar.alt="تصویر نمایه "+member.name;
+    avatarBox.appendChild(avatar);
+  }
+
+  if(byId("profileName"))byId("profileName").textContent=member.name;
+  if(byId("profileRole"))byId("profileRole").textContent=member.role;
+  if(byId("profileBio"))byId("profileBio").textContent=member.bio;
+
+  const modal=byId("profileModal");
+  if(modal){
+    modal.hidden=false;
+    modal.classList.add("show");
+    modal.setAttribute("aria-hidden","false");
+    document.body.classList.add("modal-open");
+  }
+}
+
+function closeModal(name){
+  const modal=byId(name+"Modal");
+  if(!modal)return;
+  modal.classList.remove("show");
+  modal.setAttribute("aria-hidden","true");
+  modal.hidden=true;
+  if(!document.querySelector(".modal.show"))document.body.classList.remove("modal-open");
+}
+
+async function startChat(){
+  if(!currentUser||!currentProfile){
+    setStatus("اول وارد حساب خودت شو.");
+    return;
+  }
+
+  if(!activeMember)return;
+
+  if(activeMember.name===currentProfile.display_name){
+    setStatus("نمی‌توانی با خودت چت کنی.");
+    return;
+  }
+
+  const {data:recipient,error}=await supabaseClient
+    .from("profiles")
+    .select("id,display_name")
+    .eq("display_name",activeMember.name)
+    .maybeSingle();
+
+  if(error){
+    setStatus(error.message,true);
+    return;
+  }
+
+  if(!recipient){
+    setStatus(activeMember.name+" هنوز حساب نساخته است.");
+    return;
+  }
+
+  const profileModal=byId("profileModal");
+  const chatModal=byId("chatModal");
+  if(profileModal){
+    profileModal.classList.remove("show");
+    profileModal.setAttribute("aria-hidden","true");
+    profileModal.hidden=true;
+  }
+  byId("chatTitle").textContent="گفت‌وگو با "+activeMember.name;
+  if(chatModal){
+    chatModal.hidden=false;
+    chatModal.classList.add("show");
+    chatModal.setAttribute("aria-hidden","false");
+    document.body.classList.add("modal-open");
+  }
+
+  activeMember.profileId=recipient.id;
+
+  await loadMessages(recipient.id);
+
+  if(realtimeChannel)
+    await supabaseClient.removeChannel(realtimeChannel);
+
+  realtimeChannel=supabaseClient
+    .channel("chat-"+currentUser.id+"-"+recipient.id)
+    .on("postgres_changes",{
+      event:"INSERT",
+      schema:"public",
+      table:"messages"
+    },payload=>{
+      const msg=payload.new;
+
+      if(
+        (msg.sender_id===currentUser.id&&msg.receiver_id===recipient.id)||
+        (msg.sender_id===recipient.id&&msg.receiver_id===currentUser.id)
+      ){
+        appendMessage(msg);
+      }
+    })
+    .subscribe();
+}async function loadMessages(recipientId){
+  const box=byId("chatMessages");
+  if(!box)return;
+
+  box.innerHTML="";
+
+  const {data,error}=await supabaseClient
+    .from("messages")
+    .select("*")
+    .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${recipientId}),and(sender_id.eq.${recipientId},receiver_id.eq.${currentUser.id})`)
+    .order("created_at",{ascending:true})
+    .limit(200);
+
+  if(error){
+    box.textContent=error.message;
+    return;
+  }
+
+  (data||[]).forEach(appendMessage);
+}
+
+function appendMessage(message){
+  const box=byId("chatMessages");
+  if(!box)return;
+  if(box.querySelector(`[data-message-id="${message.id}"]`))return;
+
+  const mine=message.sender_id===currentUser?.id;
+  const item=document.createElement("div");
+  item.className="chat-message "+(mine?"mine":"theirs");
+  item.dataset.messageId=message.id;
+
+  const content=document.createElement("div");
+  content.textContent=message.content||"";
+  const time=document.createElement("small");
+  time.textContent=new Date(message.created_at).toLocaleString("fa-IR");
+  item.append(content,time);
+  box.appendChild(item);
+  box.scrollTop=box.scrollHeight;
+}
+
+async function sendMessage(event){
+  event.preventDefault();
+
+  const input=byId("chatInput");
+  const content=input.value.trim();
+
+  if(!content||!activeMember?.profileId||!currentUser)return;
+
+  const {data,error}=await supabaseClient
+    .from("messages")
+    .insert({
+      sender_id:currentUser.id,
+      receiver_id:activeMember.profileId,
+      content:content
+    })
+    .select()
+    .single();
+
+  if(error){
+    setStatus(error.message,true);
+    return;
+  }
+
+  input.value="";
+  appendMessage(data);
+}async function startCall(mode){
+  if(!currentUser||!currentProfile){
+    setStatus("برای تماس، ابتدا وارد حساب خودت شو.",true);
+    return;
+  }
+  if(!activeMember){
+    setStatus("ابتدا یک عضو را انتخاب کن.",true);
+    return;
+  }
+  if(activeMember.name===currentProfile.display_name){
+    setStatus("نمی‌توانی با خودت تماس بگیری.",true);
+    return;
+  }
+
+  try{
+    let recipientId=activeMember.profileId;
+    if(!recipientId){
+      const {data,error}=await supabaseClient
+        .from("profiles")
+        .select("id,display_name")
+        .eq("display_name",activeMember.name)
+        .maybeSingle();
+      if(error)throw error;
+      if(!data)throw new Error(activeMember.name+" هنوز حساب نساخته است.");
+      recipientId=data.id;
+      activeMember.profileId=recipientId;
+    }
+
+    // شناسه اتاق برای هر دو عضو یکسان و از شناسه حساب‌ها ساخته می‌شود.
+    const pair=[currentUser.id,recipientId].sort().join(":");
+    let hash=2166136261;
+    for(let i=0;i<pair.length;i++){
+      hash^=pair.charCodeAt(i);
+      hash=Math.imul(hash,16777619);
+    }
+    const room="FriendsHub-"+(hash>>>0).toString(36);
+    const config=mode==="audio"
+      ? "#config.startWithVideoMuted=true&config.startWithAudioMuted=false&config.prejoinPageEnabled=true"
+      : "#config.startWithVideoMuted=false&config.startWithAudioMuted=false&config.prejoinPageEnabled=true";
+    setStatus("در حال باز کردن اتاق تماس با "+activeMember.name+"...");
+    window.location.href="https://meet.jit.si/"+room+config;
+    setStatus("اتاق تماس با "+activeMember.name+" باز شد. او هم باید از همین دکمه تماس وارد شود.");
+  }catch(error){
+    setStatus(error.message||"شروع تماس ممکن نشد.",true);
+  }
+}
+
+function setupGallery(){
+  const input=byId("galleryInput");
+  const grid=byId("galleryGrid");
+  if(!input||!grid)return;
+
+  input.addEventListener("change",()=>{
+    [...input.files].forEach(file=>{
+      const url=URL.createObjectURL(file);
+      const item=document.createElement(
+        file.type.startsWith("video/")?"video":"img"
+      );
+
+      item.src=url;
+      item.controls=file.type.startsWith("video/");
+      item.style.cssText="max-width:100%;max-height:220px;border-radius:12px";
+      grid.prepend(item);
+    });
+
+    input.value="";
+  });
+}
+
+function setupMusic(){
+  const input=byId("musicInput");
+  const player=byId("audioPlayer");
+  if(!input||!player)return;
+
+  let tracks=[];
+  let index=0;
+
+  function playTrack(){
+    if(!tracks.length)return;
+    player.src=tracks[index].url;
+    if(byId("songTitle"))byId("songTitle").textContent=tracks[index].name;
+    player.play().catch(()=>{});
+  }
+
+  input.addEventListener("change",()=>{
+    tracks=[...input.files]
+      .filter(f=>f.type.startsWith("audio/"))
+      .map(f=>({name:f.name,url:URL.createObjectURL(f)}));
+
+    index=0;
+    if(tracks.length)playTrack();
+    input.value="";
+  });
+
+  if(byId("playBtn")){
+    byId("playBtn").onclick=()=>{
+      if(player.paused)player.play();
+      else player.pause();
+    };
+  }
+
+  if(byId("nextBtn")){
+    byId("nextBtn").onclick=()=>{
+      if(tracks.length){
+        index=(index+1)%tracks.length;
+        playTrack();
+      }
+    };
+  }
+
+  if(byId("prevBtn")){
+    byId("prevBtn").onclick=()=>{
+      if(tracks.length){
+        index=(index-1+tracks.length)%tracks.length;
+        playTrack();
+      }
+    };
+  }
+}
+
+async function init(){
+  // اجزای اصلی سایت، مخصوصاً کارت اعضا، نباید به اتصال سوپابیس وابسته باشند.
+  createAuthPanel();
+  renderMembers();
+  setupGallery();
+  setupMusic();
+
+  // بستن پنجره‌ها
+  document.querySelectorAll("[data-close]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      closeModal(button.getAttribute("data-close"));
+    });
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){
+      closeModal("profile");
+      closeModal("chat");
+    }
+  });
+
+  if(byId("openChatBtn"))byId("openChatBtn").onclick=startChat;
+  if(byId("chatForm"))byId("chatForm").addEventListener("submit",sendMessage);
+  if(byId("voiceCallBtn"))byId("voiceCallBtn").onclick=()=>startCall("audio");
+  if(byId("videoCallBtn"))byId("videoCallBtn").onclick=()=>startCall("video");
+  if(byId("miniGameBtn"))byId("miniGameBtn").onclick=()=>alert("دعوت بازی هنوز فعال نشده است.");
+
+  try{
+    await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+    supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    await refreshSession();
+  }catch(error){
+    setStatus("بخش ورود و گفت‌وگو فعلاً به سرور وصل نشد؛ نمایش اعضا همچنان فعال است. "+error.message,true);
+  }
+}
+
+if(document.readyState==="loading"){
+  document.addEventListener("DOMContentLoaded",init);
+}else{
+  init();
+}

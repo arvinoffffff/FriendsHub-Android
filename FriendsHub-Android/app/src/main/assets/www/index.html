@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10131d">
+  <title>Friends Hub | خانه دوستان</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero" id="welcome">
+  <div class="hero-content">
+    <div class="brand-mark">FH</div>
+    <p class="eyebrow">THE PLACE FOR OUR MEMORIES</p>
+    <h1>FRIENDS <span>HUB</span></h1>
+    <p class="hero-subtitle">خانه دوستان؛ خانه خاطرات مشترک</p>
+    <a class="primary-link" href="#members">ورود به جمع ما ←</a>
+  </div>
+</header>
+
+<nav class="main-nav">
+  <a href="#welcome">خانه</a><a href="#members">اعضا</a><a href="#gallery">گالری</a>
+  <a href="#music">موسیقی</a><a href="#about">درباره ما</a>
+</nav>
+
+<main>
+  <section class="welcome-panel">
+    <div>
+      <p class="section-kicker">WELCOME TO OUR SPACE</p>
+      <h2>اینجا، جای خودمونه.</h2>
+      <p>یک گوشه مخصوص ما؛ برای گپ‌وگفت، موسیقی و ثبت خاطراتی که دوست داریم فراموش نشن.</p>
+    </div>
+    <div class="welcome-stats">
+      <div><strong>11</strong><span>عضو گروه</span></div>
+      <div><strong>∞</strong><span>خاطره</span></div>
+    </div>
+  </section>
+
+  <section id="members" class="content-section">
+    <div class="section-heading">
+      <div><p class="section-kicker">OUR CREW</p><h2>اعضای گروه</h2></div>
+      <span class="section-note">برای دیدن پروفایل، روی کارت هر نفر بزن.</span>
+    </div>
+    <div id="membersGrid" class="members-grid"></div>
+  </section>
+
+  <section id="gallery" class="content-section">
+    <div class="section-heading"><div><p class="section-kicker">THE MEMORY WALL</p><h2>گالری خاطرات</h2></div></div>
+    <label class="upload-box" for="galleryInput"><span class="upload-icon">＋</span><span><strong>افزودن عکس یا ویدئو</strong><small>برای انتخاب فایل ضربه بزن</small></span></label>
+    <input type="file" id="galleryInput" accept="image/*,video/*" multiple hidden>
+    <div id="galleryGrid" class="gallery-grid"></div>
+    <p id="galleryEmpty" class="empty-state">هنوز خاطره‌ای به گالری اضافه نشده.</p>
+  </section>
+
+  <section id="music" class="content-section music-section">
+    <div class="section-heading"><div><p class="section-kicker">OUR SOUNDTRACK</p><h2>اتاق موسیقی 🎵</h2></div></div>
+    <p class="muted">آهنگ‌های دلخواه گروه را انتخاب کن. پخش خودکار ممکن است به اجازه مرورگر نیاز داشته باشد.</p>
+    <label class="upload-box compact" for="musicInput"><span class="upload-icon">＋</span><span><strong>افزودن آهنگ</strong><small>فایل‌های صوتی</small></span></label>
+    <input type="file" id="musicInput" accept="audio/*" multiple hidden>
+    <div class="player-card">
+      <div class="record-art">♫</div>
+      <div class="player-info">
+        <p class="section-kicker">NOW PLAYING</p>
+        <h3 id="songTitle">هنوز آهنگی انتخاب نشده</h3>
+        <audio id="audioPlayer" controls preload="metadata"></audio>
+        <div class="player-buttons"><button id="prevBtn" type="button">قبلی</button><button id="playBtn" type="button">پخش / توقف</button><button id="nextBtn" type="button">بعدی</button></div>
+      </div>
+    </div>
+    <ul id="playlist" class="playlist"></ul>
+  </section>
+
+  <section id="about" class="about-panel">
+    <p class="section-kicker">A LITTLE ABOUT US</p><h2>دوستی، موسیقی، خاطره.</h2>
+    <p>Friends Hub برای جمع خودمونه؛ فضایی برای کنار هم بودن، حتی وقتی از هم دوریم.</p>
+  </section>
+</main>
+
+<footer><div class="footer-brand">FRIENDS <span>HUB</span></div><p>ساخته‌شده برای جمع خودمون ♡</p><small>© 2026 Friends Hub</small></footer>
+
+<!-- پنجره پروفایل -->
+<div id="profileModal" class="modal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="profile"></div>
+  <article class="modal-card profile-card" role="dialog" aria-modal="true" aria-labelledby="profileName">
+    <button class="close-button" data-close="profile" aria-label="بستن">×</button>
+    <div id="profileAvatar" class="profile-avatar"></div>
+    <p class="section-kicker">MEMBER PROFILE</p>
+    <h2 id="profileName"></h2><p id="profileRole" class="profile-role"></p><p id="profileBio" class="profile-bio"></p>
+    <div class="profile-status"><span class="status-dot"></span> عضو Friends Hub</div>
+    <button id="openChatBtn" class="primary-button" type="button">💬 گفت‌وگو</button>
+    <div id="profileActions" class="profile-actions">
+      <button id="voiceCallBtn" type="button">📞 تماس صوتی</button>
+      <button id="videoCallBtn" type="button">🎥 تماس تصویری</button>
+      <button id="miniGameBtn" type="button">🎮 دعوت به بازی</button>
+    </div>
+    <p class="modal-hint">گفت‌وگو با حساب کاربری و اینترنت کار می‌کند. تماس صوتی و تصویری در اتاق Jitsi باز می‌شود؛ هر دو نفر باید با حساب خود وارد سایت شوند و دکمه تماس را بزنند. لینک اتاق را با افراد دیگر به اشتراک نگذارید.</p>
+  </article>
+</div>
+
+<!-- پنجره گفت‌وگو -->
+<div id="chatModal" class="modal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="chat"></div>
+  <article class="modal-card chat-card" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+    <button class="close-button" data-close="chat" aria-label="بستن">×</button>
+    <p class="section-kicker">PRIVATE SPACE</p><h2 id="chatTitle">گفت‌وگو</h2>
+    <div id="chatMessages" class="chat-messages"><p class="chat-notice">برای دریافت و ارسال پیام، هر دو نفر باید حساب کاربری داشته باشند و وارد شده باشند.</p></div>
+    <form id="chatForm" class="chat-form">
+      <input id="chatInput" type="text" maxlength="500" placeholder="پیامت را بنویس..." autocomplete="off" required>
+      <button type="submit">ارسال</button>
+    </form>
+  </article>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
