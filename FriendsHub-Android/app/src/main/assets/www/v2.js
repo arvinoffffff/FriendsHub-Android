@@ -135,8 +135,9 @@
     if(!requireLogin())return;
     const roomName="FriendsHub-Public-Common-Room";
     const flags=mode==="audio"?"#config.startWithVideoMuted=true&config.startWithAudioMuted=false":"#config.startWithVideoMuted=false&config.startWithAudioMuted=false";
-    window.open("https://meet.jit.si/"+roomName+flags,"_blank","noopener");
-    status("اتاق تماس گروهی باز شد؛ دوستانت هم از همین دکمه وارد شوند.");
+    const callUrl="https://meet.jit.si/"+roomName+flags;
+    // داخل APK در همان WebView باز می‌شود تا تماس به پنجره‌ی خالی وابسته نباشد.
+    window.location.assign(callUrl);
   }
   function init(){
     injectStyles();injectUI();
