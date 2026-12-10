@@ -46,7 +46,7 @@ jobs:
         run: |
           npm init -y
           npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0
-          node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.friendshub.app',appName:'Friends Hub',webDir:'www',server:{androidScheme:'https'}},null,2))"
+          node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.friendshub.mobile',appName:'Friends Hub',webDir:'www',server:{androidScheme:'https'}},null,2))"
           mkdir -p www
           cp -R FriendsHub-Android/app/src/main/assets/www/. www/
           npx cap add android
