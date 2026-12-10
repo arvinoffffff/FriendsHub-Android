@@ -50,6 +50,10 @@ jobs:
           mkdir -p www
           cp -R FriendsHub-Android/app/src/main/assets/www/. www/
           npx cap add android
+          mkdir -p assets
+          npm install --save-dev sharp @capacitor/assets
+          node -e "require('sharp')('assets/icon.svg').resize(1024,1024).png().toFile('assets/icon.png')"
+          npx capacitor-assets generate --android
           npx cap sync android
 
       - name: Build debug APK
