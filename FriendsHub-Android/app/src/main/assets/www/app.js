@@ -26,6 +26,87 @@ let realtimeChannel=null;
 let callWindow=null;
 
 function byId(id){return document.getElementById(id);}
+
+let publicChatChannel=null;
+let publicChatSeen=new Set();
+
+async function loadPublicChat(){
+  const box=byId("publicChatMessages");
+  if(!box||!supabaseClient)return;
+  if(!currentUser){
+    box.innerHTML='<p class="chat-notice">برای دیدن پیام‌ها و شرکت در گفت‌وگو وارد حساب کاربری شو.</p>';
+    return;
+  }
+  box.innerHTML='<p class="chat-notice">در حال بارگذاری پیام‌ها...</p>';
+  const {data,error}=await supabaseClient
+    .from("public_messages")
+    .select("id,sender_id,content,created_at,profiles(display_name)")
+    .order("created_at",{ascending:true})
+    .limit(100);
+  if(error){
+    box.innerHTML='<p class="chat-notice">بارگذاری گفت‌وگوی عمومی انجام نشد.</p>';
+    setPublicChatStatus(error.message,true);
+    return;
+  }
+  box.innerHTML="";
+  publicChatSeen.clear();
+  (data||[]).forEach(appendPublicMessage);
+  box.scrollTop=box.scrollHeight;
+  setPublicChatStatus("گفت‌وگوی زنده اعضای Friends Hub");
+  subscribePublicChat();
+}
+function setPublicChatStatus(message,isError=false){
+  const el=byId("publicChatStatus");
+  if(el){el.textContent=message;el.style.color=isError?"#ff8c8c":"#969baa";}
+}
+function appendPublicMessage(message){
+  const box=byId("publicChatMessages");
+  if(!box||publicChatSeen.has(message.id))return;
+  publicChatSeen.add(message.id);
+  const notice=box.querySelector(".chat-notice");
+  if(notice)notice.remove();
+  const item=document.createElement("div");
+  item.className="public-chat-message"+(message.sender_id===currentUser?.id?" mine":"");
+  const author=document.createElement("strong");
+  author.className="public-chat-author";
+  author.textContent=message.profiles?.display_name||(message.sender_id===currentUser?.id?currentProfile?.display_name:"عضو گروه");
+  const body=document.createElement("div");
+  body.textContent=message.content||"";
+  const time=document.createElement("small");
+  time.className="public-chat-time";
+  time.textContent=new Date(message.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
+  item.append(author,body,time);
+  box.appendChild(item);
+  box.scrollTop=box.scrollHeight;
+}
+function subscribePublicChat(){
+  if(publicChatChannel) supabaseClient.removeChannel(publicChatChannel);
+  publicChatChannel=supabaseClient.channel("friends-hub-public-room")
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"public_messages"},async payload=>{
+      const {data}=await supabaseClient.from("profiles").select("display_name").eq("id",payload.new.sender_id).maybeSingle();
+      appendPublicMessage({...payload.new,profiles:data});
+    }).subscribe();
+}
+async function sendPublicMessage(event){
+  event.preventDefault();
+  if(!currentUser||!currentProfile){
+    setPublicChatStatus("برای ارسال پیام ابتدا وارد حساب شو.",true);return;
+  }
+  const input=byId("publicChatInput");
+  const content=input.value.trim();
+  if(!content)return;
+  const button=byId("publicChatForm").querySelector("button");
+  button.disabled=true;
+  const {data,error}=await supabaseClient.from("public_messages")
+    .insert({sender_id:currentUser.id,content})
+    .select("id,sender_id,content,created_at")
+    .single();
+  button.disabled=false;
+  if(error){setPublicChatStatus("ارسال پیام انجام نشد: "+error.message,true);return;}
+  input.value="";
+  appendPublicMessage({...data,profiles:{display_name:currentProfile.display_name}});
+}
+
 function avatarDataUrl(member){
 const initials=member.name.trim().split(/\s+/).map(part=>part[0]||"").slice(0,2).join("");
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="64" fill="#252d40"/><circle cx="64" cy="64" r="58" fill="none" stroke="#c6a34a" stroke-width="3"/><text x="64" y="78" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="48" font-weight="700" fill="#e5c76c">${initials}</text></svg>`;
@@ -198,6 +279,7 @@ async function logout(){
     currentProfile=null;
     activeMember=null;
     if(realtimeChannel)await supabaseClient.removeChannel(realtimeChannel);
+    if(publicChatChannel){await supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}
     setStatus("از حساب خارج شدی.");
     await refreshSession();
   }
@@ -228,7 +310,8 @@ async function refreshSession(){
 
   renderMembers();
   updateMemberTools();
-  if(currentUser)await loadMembers();
+  if(currentUser){await loadMembers();await loadPublicChat();}
+  else await loadPublicChat();
 }async function loadMembers(){
   if(!supabaseClient)return;
   const {data,error}=await supabaseClient.from("members").select("id,name,role,bio,avatar_url").order("created_at",{ascending:true});
@@ -609,6 +692,7 @@ async function init(){
   if(byId("addMemberBtn"))byId("addMemberBtn").onclick=openAddMember;
   if(byId("addMemberForm"))byId("addMemberForm").addEventListener("submit",saveNewMember);
   if(byId("chatForm"))byId("chatForm").addEventListener("submit",sendMessage);
+  if(byId("publicChatForm"))byId("publicChatForm").addEventListener("submit",sendPublicMessage);
   if(byId("voiceCallBtn"))byId("voiceCallBtn").onclick=()=>startCall("audio");
   if(byId("videoCallBtn"))byId("videoCallBtn").onclick=()=>startCall("video");
   if(byId("miniGameBtn"))byId("miniGameBtn").onclick=()=>alert("دعوت بازی هنوز فعال نشده است.");
