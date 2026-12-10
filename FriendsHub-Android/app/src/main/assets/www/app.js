@@ -212,6 +212,7 @@ async function login(){
   setStatus("در حال ورود یا ساخت حساب برای اولین بار...");
   const result=await callMemberAuth("login",{name,password:fields.password});
   await refreshSession();
+  if(currentUser) await ensureProfile(currentUser,name);
   setStatus(result.new_account?"حساب با موفقیت ساخته شد؛ از این به بعد فقط با همین رمز وارد شو.":"با موفقیت وارد شدی.");
  }catch(error){setStatus(readableAuthError(error),true);}
 }
@@ -246,13 +247,14 @@ async function refreshSession(){
   currentUser=data.session?.user||null;
 
   if(currentUser){
-    const {data:profile}=await supabaseClient
+    const {data:profile,error:profileError}=await supabaseClient
       .from("profiles")
       .select("id,display_name")
       .eq("id",currentUser.id)
       .maybeSingle();
 
-    currentProfile=profile;
+    currentProfile=profileError?null:profile;
+    if(profileError) setStatus("خطای بارگذاری پروفایل: "+profileError.message,true);
   }else{
     currentProfile=null;
   }
