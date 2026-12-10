@@ -332,7 +332,7 @@
     await syncParticipants();
   }
 
-  async function start(mode) {
+  async function start(mode, options = {}) {
     if (joining || channel) return;
     if (!currentUser || !currentProfile || !supabaseClient) {
       const status = $("publicChatStatus");
@@ -344,8 +344,12 @@
     buildModal();
     $("fhPublicCallModal").hidden = false;
     document.body.classList.add("fh-call-open");
-    $("fhCallTitle").textContent = activeMode === "video" ? "تماس تصویری گروهی" : "تماس صوتی گروهی";
-    $("fhCallSubtitle").textContent = "در حال پیدا کردن اتاق عمومی...";
+    $("fhCallTitle").textContent = options.privateCall
+      ? (activeMode === "video" ? "تماس تصویری خصوصی" : "تماس صوتی خصوصی")
+      : (activeMode === "video" ? "تماس تصویری گروهی" : "تماس صوتی گروهی");
+    $("fhCallSubtitle").textContent = options.privateCall
+      ? "در حال اتصال به تماس خصوصی..."
+      : "در حال پیدا کردن اتاق عمومی...";
     $("fhCallFrame").innerHTML = '<div class="fh-call-loading"><span class="fh-call-pulse"></span><b>در حال آماده‌سازی تماس...</b><small>برای استفاده از میکروفون یا دوربین، مجوز را تأیید کن.</small></div>';
     setStatus("در حال اتصال...");
     try {
@@ -356,14 +360,18 @@
         audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},
         video: activeMode === "video" ? {width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}} : false
       });
-      activeRoom = await getOrCreateCallRoom();
+      activeRoom = options.roomName ? {room_name: options.roomName} : await getOrCreateCallRoom();
       $("fhCallFrame").innerHTML = "";
       attachStream(currentUser.id, currentProfile.display_name, localStream, true);
       $("fhCallCamera").hidden = activeMode !== "video";
       $("fhCallCamera").textContent = activeMode === "video" ? "📷 دوربین روشن" : "📷 فقط صوت";
       await joinSignaling();
-      $("fhCallSubtitle").textContent = "همه اعضای واردشده با همین دکمه وارد اتاق مشترک می‌شوند.";
-      setStatus("به اتاق تماس پیوستی؛ منتظر ورود دوستانت بمان.");
+      $("fhCallSubtitle").textContent = options.privateCall
+        ? "تماس خصوصی با " + (options.remoteName || "عضو گروه") + "؛ او هم باید دکمه تماس را بزند."
+        : "همه اعضای واردشده با همین دکمه وارد اتاق مشترک می‌شوند.";
+      setStatus(options.privateCall
+        ? "وارد اتاق خصوصی شدی؛ منتظر پیوستن " + (options.remoteName || "دوستت") + " بمان."
+        : "به اتاق تماس پیوستی؛ منتظر ورود دوستانت بمان.");
     } catch (error) {
       const message = error.message || "شروع تماس انجام نشد.";
       await cleanup(true);
@@ -433,9 +441,12 @@
   }
 
   function bindButtons() {
-    // دکمه‌های تماس عمومی در v2.js به اتاق Jitsi وصل می‌شوند.
-    // عمداً handler آن‌ها را با WebRTC داخلی جایگزین نمی‌کنیم؛
-    // پیاده‌سازی قبلی باعث اتصال ظاهری بدون صدای پایدار می‌شد.
+    // دکمه‌ها از v2.js و app.js مستقیماً API تماس داخلی را فراخوانی می‌کنند.
+  }
+
+  function startPrivate(mode, roomName, remoteName) {
+    if (!roomName) throw new Error("شناسه اتاق تماس خصوصی معتبر نیست.");
+    return start(mode, {privateCall: true, roomName, remoteName});
   }
 
   function init() {
@@ -449,7 +460,7 @@
     });
   }
 
-  window.FriendsHubPublicCalls = {start, leave: leaveCall};
+  window.FriendsHubPublicCalls = {start, startPrivate, leave: leaveCall};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
