@@ -44,6 +44,7 @@
       <div><p class="section-kicker">OUR CREW</p><h2>اعضای گروه</h2></div>
       <span class="section-note">برای دیدن پروفایل، روی کارت هر نفر بزن.</span>
     </div>
+    <div id="memberAdminTools" class="member-admin-tools" hidden><button id="addMemberBtn" type="button">＋ افزودن عضو جدید</button><span>مدیریت اعضا فقط برای مدیر گروه</span></div>
     <div id="membersGrid" class="members-grid"></div>
   </section>
 
@@ -79,6 +80,22 @@
 </main>
 
 <footer><div class="footer-brand">FRIENDS <span>HUB</span></div><p>ساخته‌شده برای جمع خودمون ♡</p><small>© 2026 Friends Hub</small></footer>
+
+<!-- پنجره افزودن عضو -->
+<div id="addMemberModal" class="modal" aria-hidden="true" hidden>
+  <div class="modal-backdrop" data-close="addMember"></div>
+  <article class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addMemberTitle">
+    <button class="close-button" data-close="addMember" aria-label="بستن">×</button>
+    <p class="section-kicker">MEMBER MANAGEMENT</p><h2 id="addMemberTitle">افزودن عضو جدید</h2>
+    <form id="addMemberForm" class="member-form">
+      <label>نام عضو<input id="newMemberName" maxlength="60" required placeholder="نام و نام خانوادگی"></label>
+      <label>نقش<input id="newMemberRole" maxlength="60" value="عضو گروه"></label>
+      <label>درباره عضو<textarea id="newMemberBio" maxlength="300" rows="3" placeholder="چند کلمه درباره این عضو"></textarea></label>
+      <label>تصویر پروفایل<input id="newMemberAvatar" type="file" accept="image/*"></label>
+      <button class="primary-button" type="submit">ذخیره عضو</button>
+    </form>
+  </article>
+</div>
 
 <!-- پنجره پروفایل -->
 <div id="profileModal" class="modal" aria-hidden="true">
