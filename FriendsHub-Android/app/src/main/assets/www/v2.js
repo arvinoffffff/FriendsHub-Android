@@ -133,11 +133,11 @@
   }
   function openPublicCall(mode){
     if(!requireLogin())return;
-    const roomName="FriendsHub-Public-Common-Room";
-    const flags=mode==="audio"?"#config.startWithVideoMuted=true&config.startWithAudioMuted=false":"#config.startWithVideoMuted=false&config.startWithAudioMuted=false";
-    const callUrl="https://meet.jit.si/"+roomName+flags;
-    // داخل APK در همان WebView باز می‌شود تا تماس به پنجره‌ی خالی وابسته نباشد.
-    window.location.assign(callUrl);
+    if(!window.FriendsHubPublicCalls?.start){
+      status("سامانه تماس داخلی هنوز آماده نشده است؛ برنامه را یک‌بار ببند و باز کن.",true);
+      return;
+    }
+    window.FriendsHubPublicCalls.start(mode);
   }
   function init(){
     injectStyles();injectUI();
