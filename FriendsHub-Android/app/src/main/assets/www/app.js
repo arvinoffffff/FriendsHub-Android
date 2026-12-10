@@ -173,7 +173,12 @@ function normalizeMemberName(value){
   .replace(/\s+/g," ").trim();
 }
 
-function getAuthFields(){return {name:byId("fhName").value.trim(),password:byId("fhPassword").value};}
+function getAuthFields(){
+  const nameInput=byId("fhName");
+  const passwordInput=byId("fhPassword");
+  if(!nameInput||!passwordInput)throw new Error("فرم ورود بارگذاری نشده؛ صفحه را یک‌بار تازه‌سازی کن.");
+  return {name:String(nameInput.value||"").trim(),password:String(passwordInput.value||"")};
+}
 function validatePassword(password){if(!password)throw new Error("رمز عبور را وارد کن.");if(password.length<6)throw new Error("رمز عبور باید حداقل ۶ نویسه باشد.");}
 function readableAuthError(error){return String(error?.message||"عملیات انجام نشد؛ دوباره تلاش کن.");}
 async function callMemberAuth(action,fields){
@@ -252,11 +257,13 @@ async function refreshSession(){
     currentProfile=null;
   }
 
-  byId("fhLogout").hidden=!currentUser;
- byId("fhName").disabled=false;
+  const logoutButton=byId("fhLogout");
+  const nameInput=byId("fhName");
+  if(logoutButton)logoutButton.hidden=!currentUser;
+  if(nameInput)nameInput.disabled=false;
 
-  if(currentProfile){
-    byId("fhName").value=currentProfile.display_name;
+  if(currentProfile&&nameInput){
+    nameInput.value=currentProfile.display_name||"";
   }
 
   renderMembers();
