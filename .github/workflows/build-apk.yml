@@ -53,6 +53,22 @@ jobs:
           node --check www/v2.js
           node --check www/public-calls.js
           npx cap add android
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+          permissions = [
+              "android.permission.CAMERA",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+          ]
+          for permission in permissions:
+              declaration = f'<uses-permission android:name="{permission}" />'
+              if f'android:name="{permission}"' not in content:
+                  content = content.replace(marker, marker + "\\n    " + declaration, 1)
+          manifest.write_text(content)
+          PY
           mkdir -p assets
           npm install --save-dev sharp @capacitor/assets
           node -e "require('sharp')('assets/icon.svg').resize(1024,1024).png().toFile('assets/icon.png')"
@@ -81,6 +97,10 @@ jobs:
           test -s "$APK"
           SDK_TOOLS=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$SDK_TOOLS" verify --verbose "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$AAPT" dump permissions "$APK" | grep -q "android.permission.CAMERA"
+          "$AAPT" dump permissions "$APK" | grep -q "android.permission.RECORD_AUDIO"
+          "$AAPT" dump permissions "$APK" | grep -q "android.permission.MODIFY_AUDIO_SETTINGS"
           sha256sum "$APK"
           ls -lh "$APK"
 
