@@ -356,8 +356,13 @@ async function refreshSession(){
   }
 }
 function isGroupAdmin(){
-  // شناسهٔ واقعی حساب مالک؛ به متن نام نمایشی وابسته نیست.
-  return !!currentUser && currentUser.id===GROUP_OWNER_USER_ID;
+  if(!currentUser) return false;
+  // شناسهٔ حساب مالک اولویت دارد؛ نام «آروین» فقط مسیر جایگزین برای
+  // زمانی است که APK/دیتابیس با شناسهٔ قدیمی مالک ساخته شده باشد.
+  const ownerById=currentUser.id===GROUP_OWNER_USER_ID;
+  const ownerByRegisteredName=!!currentProfile &&
+    normalizeMemberName(currentProfile.display_name)==="آروین";
+  return ownerById || ownerByRegisteredName;
 }
 function subscribeMembers(){
   if(!supabaseClient || membersChannel)return;
