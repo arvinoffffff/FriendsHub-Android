@@ -4,7 +4,7 @@
 const SUPABASE_URL = "https://akednqaatzeqjcxmzlcv.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ZabQKp46Cge7KLzOiRpU4A_4sTyN_mi";
 
-const members = [
+let members = [
   {name:"آروین",role:"مالک گروه",bio:"مدیر و سازنده Friends Hub",seed:"Arvin"},
   {name:"ماهِد",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"Mahad"},
   {name:"مهدیرضا",role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:"MehdiReza"},
@@ -216,19 +216,65 @@ async function refreshSession(){
   }
 
   renderMembers();
-}function renderMembers(){
+}async function loadMembers(){
+  if(!supabaseClient)return;
+  const {data,error}=await supabaseClient.from("members").select("id,name,role,bio,avatar_url").order("created_at",{ascending:true});
+  if(error){setStatus("فهرست اعضای ذخیره‌شده بارگذاری نشد: "+error.message,true);return;}
+  if(Array.isArray(data)){
+    const savedNames=new Set(data.map(m=>m.name));
+    const defaults=members.filter(m=>!savedNames.has(m.name));
+    members=[...data.map(m=>({...m,seed:m.name})),...defaults];
+    renderMembers();
+  }
+}
+function isGroupAdmin(){
+  return !!currentUser && currentProfile?.display_name==="آروین";
+}
+function updateMemberTools(){
+  const tools=byId("memberAdminTools");
+  if(tools)tools.hidden=!isGroupAdmin();
+}
+function openAddMember(){
+  if(!isGroupAdmin()){setStatus("فقط مدیر گروه می‌تواند عضو اضافه کند.",true);return;}
+  const modal=byId("addMemberModal");
+  if(modal){modal.hidden=false;modal.classList.add("show");modal.setAttribute("aria-hidden","false");document.body.classList.add("modal-open");}
+}
+async function saveNewMember(event){
+  event.preventDefault();
+  if(!isGroupAdmin()){setStatus("دسترسی افزودن عضو نداری.",true);return;}
+  const name=byId("newMemberName").value.trim();
+  const role=byId("newMemberRole").value.trim()||"عضو گروه";
+  const bio=byId("newMemberBio").value.trim();
+  const file=byId("newMemberAvatar").files?.[0];
+  if(!name){setStatus("نام عضو را وارد کن.",true);return;}
+  let avatar_url=null;
+  if(file){
+    if(file.size>2*1024*1024){setStatus("حجم تصویر باید کمتر از ۲ مگابایت باشد.",true);return;}
+    avatar_url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+  }
+  const {data,error}=await supabaseClient.from("members").insert({name,role,bio,avatar_url,created_by:currentUser.id}).select("id,name,role,bio,avatar_url").single();
+  if(error){setStatus("ثبت عضو انجام نشد: "+error.message,true);return;}
+  members.push({...data,seed:name});
+  renderMembers();
+  byId("addMemberForm").reset();
+  closeModal("addMember");
+  setStatus("عضو جدید با موفقیت اضافه شد.");
+}
+function renderMembers(){
   const grid=byId("membersGrid");
   if(!grid)return;
 
   grid.innerHTML=members.map(member=>`
     <button type="button" class="member-card" data-member="${escapeHTML(member.name)}" aria-label="نمایش پروفایل ${escapeHTML(member.name)}">
-      <img class="member-avatar" src="${avatarDataUrl(member)}"
+      <img class="member-avatar" src="${member.avatar_url||avatarDataUrl(member)}"
       alt="تصویر نمایه ${escapeHTML(member.name)}" loading="lazy">
       <h3>${escapeHTML(member.name)}</h3>
       <p>${escapeHTML(member.role)}</p>
     </button>
   `).join("");
 
+  updateMemberTools();
+  const count=byId("memberCount");if(count)count.textContent=String(members.length);
   grid.querySelectorAll("[data-member]").forEach(card=>{
     card.addEventListener("click",()=>{
       openMember(card.dataset.member);
@@ -246,7 +292,7 @@ function openMember(name){
   if(avatarBox){
     avatarBox.innerHTML="";
     const avatar=document.createElement("img");
-    avatar.src=`${avatarDataUrl(member)}`;
+    avatar.src=member.avatar_url||avatarDataUrl(member);
     avatar.alt="تصویر نمایه "+member.name;
     avatarBox.appendChild(avatar);
   }
@@ -547,6 +593,8 @@ async function init(){
   });
 
   if(byId("openChatBtn"))byId("openChatBtn").onclick=startChat;
+  if(byId("addMemberBtn"))byId("addMemberBtn").onclick=openAddMember;
+  if(byId("addMemberForm"))byId("addMemberForm").addEventListener("submit",saveNewMember);
   if(byId("chatForm"))byId("chatForm").addEventListener("submit",sendMessage);
   if(byId("voiceCallBtn"))byId("voiceCallBtn").onclick=()=>startCall("audio");
   if(byId("videoCallBtn"))byId("videoCallBtn").onclick=()=>startCall("video");
