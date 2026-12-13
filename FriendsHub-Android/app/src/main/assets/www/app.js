@@ -998,3 +998,309 @@ async function loadSavedMedia(){
     if(player&&!player.src){
       player.src=savedTracks[0].public_url;
       if(byId("songTitle"))byId("songTitle").textContent=savedTracks[0].name;
+    }
+  }
+}
+
+function setupGallery(){
+  const input=byId("galleryInput");
+  if(!input)return;
+  input.addEventListener("change",async()=>{
+    const files=[...input.files];
+    input.value="";
+    let failed=false;
+    for(const file of files){
+      try{
+        const media=await uploadMedia(file);
+        if(media&&media.media_type!=="audio")renderGalleryItem(media);
+      }catch(error){
+        failed=true;
+        setStatus("بارگذاری «"+file.name+"» انجام نشد: "+(error.message||"خطای شبکه"),true);
+      }
+    }
+    if(files.length&&!failed)setStatus("بارگذاری فایل‌ها به پایان رسید و در گروه ذخیره شد.");
+  });
+}
+
+function playSavedTrack(index){
+  if(!savedTracks.length)return;
+  trackIndex=(index+savedTracks.length)%savedTracks.length;
+  const player=byId("audioPlayer");
+  if(!player)return;
+  player.src=savedTracks[trackIndex].public_url;
+  if(byId("songTitle"))byId("songTitle").textContent=savedTracks[trackIndex].name;
+  renderPlaylist();
+  player.play().catch(()=>setStatus("برای پخش آهنگ، دکمه پخش را لمس کن."));
+}
+
+function setupMusic(){
+  const input=byId("musicInput");
+  const player=byId("audioPlayer");
+  if(!input||!player)return;
+  input.addEventListener("change",async()=>{
+    const files=[...input.files];
+    input.value="";
+    let failed=false;
+    for(const file of files){
+      try{
+        const media=await uploadMedia(file);
+        if(media&&media.media_type==="audio")savedTracks.push(media);
+      }catch(error){
+        failed=true;
+        setStatus("بارگذاری آهنگ «"+file.name+"» انجام نشد: "+(error.message||"خطای شبکه"),true);
+      }
+    }
+    renderPlaylist();
+    if(savedTracks.length&&(!player.src||player.paused&&savedTracks.length===files.length))
+      playSavedTrack(Math.max(0,savedTracks.length-files.length));
+    if(files.length&&!failed)setStatus("آهنگ‌ها در فضای دائمی گروه ذخیره شدند.");
+  });
+  if(byId("playBtn"))byId("playBtn").onclick=()=>{
+    if(player.paused)player.play().catch(()=>{});else player.pause();
+  };
+  if(byId("nextBtn"))byId("nextBtn").onclick=()=>playSavedTrack(trackIndex+1);
+  if(byId("prevBtn"))byId("prevBtn").onclick=()=>playSavedTrack(trackIndex-1);
+  player.addEventListener("ended",()=>{
+    if(savedTracks.length>1)playSavedTrack(trackIndex+1);
+  });
+}
+
+
+let mafiaVoiceChannel=null, mafiaLocalStream=null, mafiaPeers=new Map(), mafiaMicEnabled=false, mafiaIceServers=[{urls:["stun:stun.l.google.com:19302"]}];
+const mafiaPhaseNames={lobby:"لابی",night:"شب",day:"روز",voting:"رأی‌گیری",finished:"پایان بازی"};
+const mafiaRoleNames={mafia:"مافیا",doctor:"دکتر",detective:"کارآگاه",citizen:"شهروند"};
+function mafiaMessage(message,isError=false){const el=byId("mafiaStatus");if(el){el.textContent=message;el.style.color=isError?"#ff9999":"#c8d8c8";}}
+function setupMafiaUI(){
+  mafiaUiReady=true;
+  if(byId("mafiaCreateBtn"))byId("mafiaCreateBtn").onclick=createMafiaRoom;
+  if(byId("mafiaJoinBtn"))byId("mafiaJoinBtn").onclick=joinMafiaRoom;
+  if(byId("mafiaChooseModeratorBtn"))byId("mafiaChooseModeratorBtn").onclick=chooseMafiaModerator;
+  if(byId("mafiaStartBtn"))byId("mafiaStartBtn").onclick=startMafiaGame;
+  if(byId("mafiaLeaveBtn"))byId("mafiaLeaveBtn").onclick=()=>{activeMafiaRoomId=null;localStorage.removeItem("fh_active_mafia_room");activeMafiaRoom=null;mafiaPlayers=[];myMafiaRole=null;if(mafiaChannel){supabaseClient.removeChannel(mafiaChannel);mafiaChannel=null;}if(mafiaVoiceChannel){supabaseClient.removeChannel(mafiaVoiceChannel);mafiaVoiceChannel=null;}if(mafiaLocalStream)mafiaLocalStream.getTracks().forEach(t=>t.stop());mafiaLocalStream=null;mafiaPeers.forEach(pc=>pc.close());mafiaPeers.clear();renderMafiaAuthState();};
+  document.querySelectorAll("[data-mafia-phase]").forEach(btn=>btn.addEventListener("click",()=>setMafiaPhase(btn.dataset.mafiaPhase)));
+  if(byId("mafiaMicBtn"))byId("mafiaMicBtn").onclick=toggleMafiaMic;
+  if(byId("mafiaSetTurnBtn"))byId("mafiaSetTurnBtn").onclick=setMafiaSpeaker;
+  renderMafiaAuthState();
+}
+function renderMafiaAuthState(){
+  const signed=!!currentUser;
+  if(byId("mafiaAuthRequired"))byId("mafiaAuthRequired").hidden=signed;
+  if(byId("mafiaLobbyActions"))byId("mafiaLobbyActions").hidden=!signed||!!activeMafiaRoomId;
+  if(byId("mafiaRoomPanel"))byId("mafiaRoomPanel").hidden=!signed||!activeMafiaRoomId;
+  if(!signed){activeMafiaRoomId=null;activeMafiaRoom=null;mafiaPlayers=[];myMafiaRole=null;if(mafiaChannel&&supabaseClient){supabaseClient.removeChannel(mafiaChannel);mafiaChannel=null;}}
+  if(signed&&activeMafiaRoomId){loadMafiaRoom().then(subscribeMafiaRoom).catch(e=>{mafiaMessage("اتاق ذخیره‌شده در دسترس نیست؛ می‌توانی دوباره وارد اتاق شوی.",true);activeMafiaRoomId=null;localStorage.removeItem("fh_active_mafia_room");renderMafiaAuthState();});}
+}
+async function createMafiaRoom(){
+  try{if(!currentUser)throw new Error("ابتدا وارد حساب شو.");mafiaMessage("در حال ساخت اتاق...");
+    const cap=Number(byId("mafiaCapacity").value);const {data,error}=await supabaseClient.rpc("mafia_create_room",{p_seat_limit:cap});if(error)throw error;
+    activeMafiaRoomId=data.id;localStorage.setItem("fh_active_mafia_room",activeMafiaRoomId);myMafiaRole=null;renderMafiaAuthState();await loadMafiaRoom();subscribeMafiaRoom();mafiaMessage("اتاق ساخته شد. کد را برای دوستانت بفرست.");
+  }catch(e){mafiaMessage(e.message||"ساخت اتاق انجام نشد.",true);}
+}
+async function joinMafiaRoom(){
+  try{if(!currentUser)throw new Error("ابتدا وارد حساب شو.");const code=byId("mafiaJoinCode").value.trim();if(!/^\d{6}$/.test(code))throw new Error("کد اتاق باید ۶ رقم باشد.");mafiaMessage("در حال ورود به اتاق...");
+    const {data,error}=await supabaseClient.rpc("mafia_join_room",{p_room_code:code});if(error)throw error;
+    activeMafiaRoomId=data.id;localStorage.setItem("fh_active_mafia_room",activeMafiaRoomId);myMafiaRole=null;renderMafiaAuthState();await loadMafiaRoom();subscribeMafiaRoom();mafiaMessage("با موفقیت وارد اتاق شدی.");
+  }catch(e){mafiaMessage(e.message||"ورود به اتاق انجام نشد.",true);}
+}
+function subscribeMafiaRoom(){
+  if(mafiaChannel&&supabaseClient)supabaseClient.removeChannel(mafiaChannel);
+  if(!activeMafiaRoomId)return;
+  mafiaChannel=supabaseClient.channel("mafia-room-"+activeMafiaRoomId)
+    .on("postgres_changes",{event:"*",schema:"public",table:"mafia_rooms",filter:"id=eq."+activeMafiaRoomId},()=>loadMafiaRoom().catch(e=>mafiaMessage(e.message,true)))
+    .on("postgres_changes",{event:"*",schema:"public",table:"mafia_players",filter:"room_id=eq."+activeMafiaRoomId},()=>loadMafiaRoom().catch(e=>mafiaMessage(e.message,true)))
+    .subscribe(async status=>{ if(status==="SUBSCRIBED") await setupMafiaVoiceChannel(); });
+}
+async function loadMafiaRoom(){
+  if(!activeMafiaRoomId||!supabaseClient||!currentUser)return;
+  const [roomRes,playersRes]=await Promise.all([
+    supabaseClient.from("mafia_rooms").select("*").eq("id",activeMafiaRoomId).single(),
+    supabaseClient.from("mafia_players").select("*").eq("room_id",activeMafiaRoomId).order("seat_number")
+  ]);
+  if(roomRes.error)throw roomRes.error;if(playersRes.error)throw playersRes.error;
+  activeMafiaRoom=roomRes.data;mafiaPlayers=playersRes.data||[];
+  mafiaModeratorName="";
+  if(activeMafiaRoom.moderator_id){const {data:modProfile}=await supabaseClient.from("profiles").select("display_name").eq("id",activeMafiaRoom.moderator_id).maybeSingle();mafiaModeratorName=modProfile?.display_name||"";}
+  renderMafiaRoom();
+  if(mafiaVoiceChannel)startMafiaPeerOffers();
+  if(activeMafiaRoom.status==="playing"||activeMafiaRoom.status==="finished"){
+    const {data,error}=await supabaseClient.rpc("mafia_my_role",{p_room_id:activeMafiaRoomId});
+    if(!error)myMafiaRole=data;else myMafiaRole=null;
+  }else myMafiaRole=null;
+  renderMafiaRoom();
+}
+function renderMafiaRoom(){
+  if(!activeMafiaRoom)return;
+  const room=activeMafiaRoom,me=mafiaPlayers.find(p=>p.user_id===currentUser?.id);
+  byId("mafiaRoomPanel").hidden=false;byId("mafiaLobbyActions").hidden=true;
+  byId("mafiaRoomCode").textContent=room.room_code;
+  byId("mafiaPhaseLabel").textContent=mafiaPhaseNames[room.phase]||room.phase;
+  byId("mafiaPlayerCount").textContent=`${mafiaPlayers.length} / ${room.seat_limit} بازیکن`;
+  byId("mafiaModeratorLabel").textContent=room.moderator_id?`گرداننده: ${escapeHTML(mafiaModeratorName||"انتخاب‌شده")}`:"گرداننده انتخاب نشده";
+  byId("mafiaTableHint").textContent=room.status==="waiting"?"منتظر تکمیل صندلی‌ها و شروع بازی":room.phase==="night"?"مرحله شب؛ طبق راهنمای گرداننده عمل کنید":room.phase==="day"?"مرحله گفت‌وگوی روز":room.phase==="voting"?"زمان رأی‌گیری":"بازی به پایان رسیده است";
+  const seats=byId("mafiaSeats");
+  const cards=[];
+  for(let n=1;n<=room.seat_limit;n++){
+    const p=mafiaPlayers.find(x=>x.seat_number===n);
+    if(!p){cards.push(`<div class="mafia-seat empty"><span class="seat-number">صندلی ${n}</span><small>خالی</small></div>`);continue;}
+    const isMod=p.user_id===room.moderator_id,isSelf=p.user_id===currentUser?.id;
+    cards.push(`<div class="mafia-seat ${isMod?"moderator":""} ${isSelf?"self":""}"><span class="seat-number">صندلی ${n}</span><strong>${escapeHTML(p.display_name)}</strong><small>${isMod?"👑 گرداننده":isSelf?"شما":"بازیکن"}</small></div>`);
+  }
+  seats.innerHTML=cards.join("");
+  const isHost=room.host_id===currentUser?.id,isModerator=room.moderator_id===currentUser?.id;
+  byId("mafiaHostControls").hidden=!(isHost&&room.status==="waiting");
+  byId("mafiaModeratorSelect").hidden=!!room.moderator_id;
+  byId("mafiaChooseModeratorBtn").hidden=!!room.moderator_id;
+  byId("mafiaModeratorControls").hidden=!(isModerator&&room.status==="playing");
+  byId("mafiaRoleCard").hidden=!myMafiaRole;
+  if(myMafiaRole)byId("mafiaRoleName").textContent=mafiaRoleNames[myMafiaRole]||"نقش بازیکن";
+  if(isHost&&room.status==="waiting"){
+    const select=byId("mafiaModeratorSelect");const old=select.value;
+    select.innerHTML=mafiaPlayers.map(p=>`<option value="${p.user_id}">${escapeHTML(p.display_name)}${p.user_id===currentUser.id?" (شما)":""}</option>`).join("");
+    if(room.moderator_id)select.value=room.moderator_id;else if(old)select.value=old;
+    byId("mafiaStartBtn").disabled=mafiaPlayers.length<4||!room.moderator_id;
+  }
+  const canModerate=isHost||isModerator;
+  byId("mafiaTurnWrap").hidden=!(isModerator&&room.status==="playing");
+  const turnSelect=byId("mafiaTurnSelect");
+  if(turnSelect){turnSelect.innerHTML=mafiaPlayers.filter(p=>p.user_id!==room.moderator_id).map(p=>`<option value="${p.user_id}">${escapeHTML(p.display_name)}</option>`).join("");if(room.active_speaker_id)turnSelect.value=room.active_speaker_id;}
+  const kickList=byId("mafiaKickList");
+  if(kickList)kickList.innerHTML=canModerate?mafiaPlayers.filter(p=>p.user_id!==currentUser.id&&p.user_id!==room.moderator_id).map(p=>`<button type="button" data-mafia-kick="${p.user_id}">⛔ اخراج ${escapeHTML(p.display_name)}</button>`).join(""):"";
+  if(kickList)kickList.querySelectorAll("[data-mafia-kick]").forEach(b=>b.onclick=()=>kickMafiaPlayer(b.dataset.mafiaKick));
+  updateMafiaMicPermission();
+}
+function mafiaCanSpeak(){
+  if(!activeMafiaRoom||!currentUser)return false;
+  return currentUser.id===activeMafiaRoom.moderator_id || (activeMafiaRoom.status==="playing" && activeMafiaRoom.phase==="day" && activeMafiaRoom.active_speaker_id===currentUser.id);
+}
+function updateMafiaMicPermission(){
+  const allowed=mafiaCanSpeak();
+  const isModerator=!!activeMafiaRoom&&currentUser?.id===activeMafiaRoom.moderator_id;
+  if(mafiaLocalStream)mafiaLocalStream.getAudioTracks().forEach(t=>t.enabled=isModerator?mafiaMicEnabled:(allowed&&mafiaMicEnabled));
+  const btn=byId("mafiaMicBtn");if(btn){btn.disabled=!allowed||(isModerator&&mafiaMicEnabled);btn.textContent=isModerator&&mafiaMicEnabled?"🎙️ میکروفون گرداننده همیشه روشن":(mafiaMicEnabled?"🔇 قطع میکروفون":"🎤 فعال‌سازی میکروفون");}
+  const status=byId("mafiaVoiceStatus");if(status)status.textContent=isModerator?(mafiaMicEnabled?"میکروفون گرداننده همیشه روشن است و در تمام مراحل صدا دارد.":"برای روشن‌شدن دائمی میکروفون گرداننده، اجازهٔ میکروفون مرورگر را بده."):(allowed?(mafiaMicEnabled?"میکروفون روشن است؛ صدای تو برای اتاق پخش می‌شود.":"نوبت صحبت توست؛ برای حرف‌زدن میکروفون را روشن کن."):"میکروفون فقط در نوبت تعیین‌شده فعال می‌شود.");
+}
+async function toggleMafiaMic(){
+  try{
+    if(!mafiaCanSpeak())throw new Error("هنوز نوبت صحبت تو نیست.");
+    if(!mafiaLocalStream){mafiaLocalStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});await attachMafiaLocalTracks();}
+    mafiaMicEnabled=currentUser.id===activeMafiaRoom.moderator_id?true:!mafiaMicEnabled;updateMafiaMicPermission();
+  }catch(e){mafiaMessage(e.message||"دسترسی میکروفون ممکن نشد.",true);}
+}
+async function setupMafiaVoiceChannel(){
+  if(!activeMafiaRoomId||!supabaseClient)return;
+  if(mafiaVoiceChannel)supabaseClient.removeChannel(mafiaVoiceChannel);
+  mafiaVoiceChannel=supabaseClient.channel("mafia-voice-"+activeMafiaRoomId,{config:{broadcast:{self:false}}});
+  mafiaVoiceChannel.on("broadcast",{event:"signal"},async({payload})=>{
+    if(!payload||payload.to!==currentUser?.id||payload.from===currentUser?.id)return;
+    let pc=mafiaPeers.get(payload.from);
+    if(!pc)pc=createMafiaPeer(payload.from,false);
+    try{
+      if(payload.description){await pc.setRemoteDescription(payload.description);if(payload.description.type==="offer"){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendMafiaSignal(payload.from,{description:pc.localDescription});}}
+      if(payload.candidate)await pc.addIceCandidate(payload.candidate);
+    }catch(err){console.warn("Mafia voice signaling",err);}
+  }).subscribe(async status=>{if(status==="SUBSCRIBED"){
+    // از TURN پیکربندی‌شدهٔ پروژه استفاده می‌کنیم؛ در صورت نبود آن، STUN جایگزین می‌شود.
+    try{mafiaIceServers=await getIceServers();}catch(e){console.warn("Mafia TURN unavailable",e);}
+    // گرداننده پس از اجازهٔ مرورگر همیشه میکروفون باز دارد؛ بازیکنان فقط در نوبت خودشان می‌توانند روشن کنند.
+    if(currentUser?.id===activeMafiaRoom?.moderator_id&&!mafiaLocalStream){
+      try{mafiaLocalStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});mafiaMicEnabled=true;}
+      catch(e){mafiaMessage("برای میکروفون همیشگی گرداننده، اجازهٔ میکروفون مرورگر را فعال کن.",true);}
+    }
+    updateMafiaMicPermission();await attachMafiaLocalTracks();await startMafiaPeerOffers();
+  }});
+}
+function createMafiaPeer(remoteId,initiator){
+  const pc=new RTCPeerConnection({iceServers:mafiaIceServers,iceCandidatePoolSize:4});mafiaPeers.set(remoteId,pc);
+  if(mafiaLocalStream)mafiaLocalStream.getTracks().forEach(t=>pc.addTrack(t,mafiaLocalStream));
+  pc.ontrack=e=>{let audio=document.querySelector(`[data-mafia-audio="${remoteId}"]`);if(!audio){audio=document.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.dataset.mafiaAudio=remoteId;byId("mafiaAudioPeers")?.appendChild(audio);}audio.srcObject=e.streams[0];audio.play().catch(()=>{});};
+  pc.onicecandidate=e=>{if(e.candidate)sendMafiaSignal(remoteId,{candidate:e.candidate});};
+  pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState)){pc.close();mafiaPeers.delete(remoteId);}};
+  if(initiator)pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>sendMafiaSignal(remoteId,{description:pc.localDescription})).catch(console.warn);
+  return pc;
+}
+async function sendMafiaSignal(to,data){if(mafiaVoiceChannel)await mafiaVoiceChannel.send({type:"broadcast",event:"signal",payload:{...data,to,from:currentUser.id}});}
+async function attachMafiaLocalTracks(){
+  if(!mafiaLocalStream)return;
+  for(const [id,pc] of mafiaPeers){
+    const senders=pc.getSenders();let added=false;
+    for(const track of mafiaLocalStream.getTracks())if(!senders.some(s=>s.track===track)){pc.addTrack(track,mafiaLocalStream);added=true;}
+    // اگر بازیکن بعد از ساخته‌شدن ارتباط نوبت صحبت گرفت، پیشنهاد تازه برای افزودن صدا می‌فرستیم.
+    if(added&&pc.signalingState==="stable"){
+      try{const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendMafiaSignal(id,{description:pc.localDescription});}
+      catch(err){console.warn("Mafia voice renegotiation",err);}
+    }
+  }
+}
+async function startMafiaPeerOffers(){
+  for(const p of mafiaPlayers){if(p.user_id===currentUser.id||mafiaPeers.has(p.user_id))continue;if(String(currentUser.id)<String(p.user_id))createMafiaPeer(p.user_id,true);}
+}
+async function setMafiaSpeaker(){
+  try{const id=byId("mafiaTurnSelect").value;if(!id)throw new Error("بازیکنی برای نوبت بعد انتخاب کن.");const {error}=await supabaseClient.rpc("mafia_set_speaker",{p_room_id:activeMafiaRoomId,p_speaker_id:id});if(error)throw error;await loadMafiaRoom();mafiaMessage("نوبت صحبت ثبت شد.");}
+  catch(e){mafiaMessage(e.message||"ثبت نوبت انجام نشد. ابتدا اسکریپت SQL همراه بسته را اجرا کن.",true);}
+}
+async function kickMafiaPlayer(id){
+  if(!confirm("این بازیکن از اتاق مافیا اخراج شود؟"))return;
+  try{const {error}=await supabaseClient.rpc("mafia_kick_player",{p_room_id:activeMafiaRoomId,p_player_id:id});if(error)throw error;await loadMafiaRoom();mafiaMessage("بازیکن از اتاق اخراج شد.");}
+  catch(e){mafiaMessage(e.message||"اخراج انجام نشد. ابتدا اسکریپت SQL همراه بسته را اجرا کن.",true);}
+}
+async function chooseMafiaModerator(){
+  try{const id=byId("mafiaModeratorSelect").value;if(!id)throw new Error("یک گرداننده انتخاب کن.");const {error}=await supabaseClient.rpc("mafia_choose_moderator",{p_room_id:activeMafiaRoomId,p_moderator_id:id});if(error)throw error;await loadMafiaRoom();mafiaMessage("گرداننده انتخاب شد.");}
+  catch(e){mafiaMessage(e.message,true);}
+}
+async function startMafiaGame(){
+  try{if(!confirm("بازی شروع شود و نقش‌ها به‌صورت محرمانه پخش شوند؟"))return;const {error}=await supabaseClient.rpc("mafia_start_game",{p_room_id:activeMafiaRoomId});if(error)throw error;await loadMafiaRoom();mafiaMessage("بازی شروع شد؛ هر بازیکن فقط نقش خودش را می‌بیند.");}
+  catch(e){mafiaMessage(e.message,true);}
+}
+async function setMafiaPhase(phase){
+  try{const {error}=await supabaseClient.rpc("mafia_set_phase",{p_room_id:activeMafiaRoomId,p_phase:phase});if(error)throw error;await loadMafiaRoom();mafiaMessage("مرحله بازی تغییر کرد.");}
+  catch(e){mafiaMessage(e.message,true);}
+}
+
+async function init(){
+  // اجزای اصلی سایت، مخصوصاً کارت اعضا، نباید به اتصال سوپابیس وابسته باشند.
+  createAuthPanel();
+  renderMembers();
+  if(byId("fhAddMemberBtn"))byId("fhAddMemberBtn").addEventListener("click",addMemberToServer);
+  setupGallery();
+  setupMusic();
+  setupMafiaUI();
+  setupPublicChat();
+
+  // بستن پنجره‌ها
+  document.querySelectorAll("[data-close]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      closeModal(button.getAttribute("data-close"));
+    });
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){
+      closeModal("profile");
+      closeModal("chat");
+    }
+  });
+
+  if(byId("openChatBtn"))byId("openChatBtn").onclick=startChat;
+  if(byId("chatForm"))byId("chatForm").addEventListener("submit",sendMessage);
+  if(byId("voiceCallBtn"))byId("voiceCallBtn").onclick=()=>startCall("audio");
+  if(byId("videoCallBtn"))byId("videoCallBtn").onclick=()=>startCall("video");
+  if(byId("miniGameBtn"))byId("miniGameBtn").onclick=()=>alert("دعوت بازی هنوز فعال نشده است.");
+
+  try{
+    await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+    supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    await loadMemberRoster();
+    await refreshSession();
+    await loadSavedMedia();
+    await loadPublicChat();
+    if(currentUser)connectPublicChatRealtime();
+    if(currentUser)renderMafiaAuthState();
+  }catch(error){
+    setStatus("بخش ورود و گفت‌وگو فعلاً به سرور وصل نشد؛ نمایش اعضا همچنان فعال است. "+error.message,true);
+  }
+}
+
+if(document.readyState==="loading"){
+  document.addEventListener("DOMContentLoaded",init);
+}else{
+  init();
+}
