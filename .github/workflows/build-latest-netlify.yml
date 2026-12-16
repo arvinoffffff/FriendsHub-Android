@@ -63,7 +63,7 @@ jobs:
           for permission in permissions:
               declaration = f'<uses-permission android:name="{permission}" />'
               if declaration not in s:
-                  s = s.replace(marker, marker + "\\n    " + declaration, 1)
+                  s = s.replace(marker, marker + "\n    " + declaration, 1)
           p.write_text(s)
           PY
 
