@@ -1,0 +1,95 @@
+name: Build Friends Hub APK (Latest Published Site)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/build-latest-netlify.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download latest published Friends Hub site
+        run: |
+          mkdir -p www assets
+          SITE="https://frabjous-dolphin-2a74c7.netlify.app"
+          curl -fL "$SITE/" -o www/index.html
+          curl -fL "$SITE/app.js" -o www/app.js
+          curl -fL "$SITE/style.css" -o www/style.css
+          test -s www/index.html
+          test -s www/app.js
+          test -s www/style.css
+          node --check www/app.js
+          grep -q 'FRIENDS' www/index.html
+
+      - name: Setup Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0
+          node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.friendshub.app',appName:'Friends Hub',webDir:'www',server:{androidScheme:'https'}},null,2))"
+          npx cap add android
+          mkdir -p assets
+          npm install --save-dev sharp @capacitor/assets
+          node -e "require('sharp')('assets/icon.svg').resize(1024,1024).png().toFile('assets/icon.png')"
+          npx capacitor-assets generate --android
+          npx cap sync android
+
+      - name: Add camera and microphone permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+          permissions = [
+              "android.permission.CAMERA",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+          ]
+          for permission in permissions:
+              declaration = f'<uses-permission android:name="{permission}" />'
+              if declaration not in s:
+                  s = s.replace(marker, marker + "\\n    " + declaration, 1)
+          p.write_text(s)
+          PY
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 clean assembleDebug
+
+      - name: Verify APK and application ID
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          TOOLS="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$TOOLS" verify --verbose "$APK"
+          "$AAPT" dump badging "$APK" | grep "package: name='com.friendshub.app'"
+          "$AAPT" dump permissions "$APK" | grep -q "android.permission.CAMERA"
+          "$AAPT" dump permissions "$APK" | grep -q "android.permission.RECORD_AUDIO"
+          sha256sum "$APK"
+          ls -lh "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Friends-Hub-Latest-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
