@@ -40,5 +40,10 @@
     if(call&&!seen.has(call)){seen.add(call);sound("call");toast("تماس ورودی","درخواست تماس جدید دریافت شد.");}
   };
   new MutationObserver(watch).observe(document.documentElement,{childList:true,subtree:true});
-  window.FriendsHubCinematic={notify:(title,message)=>{sound("message");toast(title,message);}};
+  const pageTitles={home:"خانه",members:"اعضای گروه","public-chat":"گفت‌وگوی عمومی",gallery:"گالری خاطرات",music:"اتاق موسیقی",mafia:"اتاق مافیا",about:"درباره ما",account:"حساب کاربری"};
+  window.FriendsHubCinematic={
+    notify:(title,message)=>{sound("message");toast(title,message);},
+    page:(id)=>{document.documentElement.dataset.fhPage=id;document.title=(pageTitles[id]||"Friends Hub")+" | Friends Hub";},
+    callAlert:(name)=>{sound("call");toast("تماس ورودی",name?("درخواست تماس از "+name):"درخواست تماس جدید دریافت شد.");}
+  };
 })();
