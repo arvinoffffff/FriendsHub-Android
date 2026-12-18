@@ -299,8 +299,10 @@ async function login(){
       refresh_token:result.refresh_token
     });
     if(error)throw error;
-    await refreshSession();
-    setStatus("با موفقیت وارد شدی.");
+    const sessionState=await refreshSession();
+    setStatus(sessionState?.profileLoadError
+      ? "ورود با موفقیت انجام شد، اما دریافت پروفایل کامل نشد. اتصال اینترنت را بررسی کن و صفحه را تازه‌سازی کن."
+      : "با موفقیت وارد شدی.");
   }catch(error){
     setStatus(error.message||"ورود انجام نشد.",true);
   }
@@ -323,17 +325,26 @@ async function logout(){
 }
 
 async function refreshSession(){
-  const {data}=await supabaseClient.auth.getSession();
+  const {data,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
   currentUser=data.session?.user||null;
+  let profileLoadError=null;
 
   if(currentUser){
-    const {data:profile}=await supabaseClient
-      .from("profiles")
-      .select("id,display_name")
-      .eq("id",currentUser.id)
-      .maybeSingle();
-
-    currentProfile=profile;
+    try{
+      const {data:profile,error}=await supabaseClient
+        .from("profiles")
+        .select("id,display_name")
+        .eq("id",currentUser.id)
+        .maybeSingle();
+      if(error)throw error;
+      currentProfile=profile;
+      if(!profile)profileLoadError=new Error("پروفایل این حساب در جدول اعضا پیدا نشد.");
+    }catch(error){
+      currentProfile=null;
+      profileLoadError=error;
+      console.warn("Friends Hub: login succeeded, but profile loading failed.",error);
+    }
   }else{
     currentProfile=null;
   }
@@ -347,8 +358,15 @@ async function refreshSession(){
   if(currentProfile&&byId("fhName"))byId("fhName").value=currentProfile.display_name;
   renderMembers();
   if(mafiaUiReady)renderMafiaAuthState();
-  if(currentUser){setupCallInbox().catch(error=>setStatus(error.message,true));loadPublicChat();connectPublicChatRealtime();}
-  else {if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
+  if(currentUser){
+    setupCallInbox().catch(error=>console.warn("Friends Hub call inbox is temporarily unavailable.",error));
+    loadPublicChat().catch(error=>setPublicChatStatus("بارگذاری گفت‌وگوی عمومی ناموفق بود: "+(error.message||"خطای شبکه"),true));
+    connectPublicChatRealtime();
+  }else{
+    if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}
+    if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}
+  }
+  return {profileLoadError};
 }
 
 async function checkRemoteSession(){
