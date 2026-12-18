@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10131d">
+  <title>Friends Hub | خانه دوستان</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero" id="welcome">
+  <div class="hero-content">
+    <div class="brand-mark">FH</div>
+    <p class="eyebrow">THE PLACE FOR OUR MEMORIES</p>
+    <h1>FRIENDS <span>HUB</span></h1>
+    <p class="hero-subtitle">خانه دوستان؛ خانه خاطرات مشترک</p>
+    <a class="primary-link" href="#members">ورود به جمع ما ←</a>
+  </div>
+</header>
+
+<nav class="main-nav">
+  <a href="#welcome">خانه</a><a href="#members">اعضا</a><a href="#public-chat">گفت‌وگوی عمومی</a><a href="#gallery">گالری</a>
+  <a href="#music">موسیقی</a><a href="#mafia">🎭 مافیا</a><a href="#about">درباره ما</a>
+</nav>
+
+<main>
+  <section class="welcome-panel">
+    <div>
+      <p class="section-kicker">WELCOME TO OUR SPACE</p>
+      <h2>اینجا، جای خودمونه.</h2>
+      <p>یک گوشه مخصوص ما؛ برای گپ‌وگفت، موسیقی و ثبت خاطراتی که دوست داریم فراموش نشن.</p>
+    </div>
+    <div class="welcome-stats">
+      <div><strong>11</strong><span>عضو گروه</span></div>
+      <div><strong>∞</strong><span>خاطره</span></div>
+    </div>
+  </section>
+
+  <section id="members" class="content-section">
+    <div class="section-heading">
+      <div><p class="section-kicker">OUR CREW</p><h2>اعضای گروه</h2></div>
+      <div class="members-heading-actions">
+        <span class="section-note">برای دیدن پروفایل، روی کارت هر نفر بزن.</span>
+        <button id="fhAddMemberBtn" class="fh-add-member" type="button" hidden>＋ افزودن عضو</button>
+      </div>
+    </div>
+    <div id="membersGrid" class="members-grid"></div>
+  </section>
+
+  <section id="public-chat" class="content-section public-chat-section">
+    <div class="section-heading"><div><p class="section-kicker">FRIENDS HUB COMMUNITY</p><h2>💬 گفت‌وگوی عمومی</h2></div><span class="section-note">پیام، عکس، ویدئو و پیام صوتی برای همه اعضا</span></div>
+    <div id="publicChatMessages" class="chat-messages public-chat-messages"><p class="chat-notice">برای شرکت در گفت‌وگوی عمومی وارد حساب شو.</p></div>
+    <form id="publicChatForm" class="chat-form public-chat-form">
+      <input id="publicChatInput" type="text" maxlength="1000" placeholder="پیامت را برای همه بنویس..." autocomplete="off">
+      <button type="submit">ارسال</button>
+    </form>
+    <div class="public-chat-tools">
+      <label class="chat-file-button" for="publicChatFile">📎 عکس یا ویدئو</label>
+      <input id="publicChatFile" type="file" accept="image/*,video/*" hidden>
+      <button id="recordAudioBtn" type="button">🎙️ ضبط پیام صوتی</button>
+      <button id="recordVideoBtn" type="button">🎥 ضبط پیام تصویری</button>
+      <button id="stopRecordBtn" type="button" disabled>⏹ پایان ضبط</button>
+      <span id="publicChatStatus" aria-live="polite"></span>
+    </div>
+    <video id="publicChatPreview" class="public-chat-preview" controls playsinline hidden></video>
+  </section>
+
+  <section id="gallery" class="content-section">
+    <div class="section-heading"><div><p class="section-kicker">THE MEMORY WALL</p><h2>گالری خاطرات</h2></div></div>
+    <label class="upload-box" for="galleryInput"><span class="upload-icon">＋</span><span><strong>افزودن عکس یا ویدئو</strong><small>برای انتخاب فایل ضربه بزن</small></span></label>
+    <input type="file" id="galleryInput" accept="image/*,video/*" multiple hidden>
+    <div id="galleryGrid" class="gallery-grid"></div>
+    <p id="galleryEmpty" class="empty-state">هنوز خاطره‌ای به گالری اضافه نشده.</p>
+  </section>
+
+  <section id="music" class="content-section music-section">
+    <div class="section-heading"><div><p class="section-kicker">OUR SOUNDTRACK</p><h2>اتاق موسیقی 🎵</h2></div></div>
+    <p class="muted">آهنگ‌های دلخواه گروه را انتخاب کن. پخش خودکار ممکن است به اجازه مرورگر نیاز داشته باشد.</p>
+    <label class="upload-box compact" for="musicInput"><span class="upload-icon">＋</span><span><strong>افزودن آهنگ</strong><small>فایل‌های صوتی</small></span></label>
+    <input type="file" id="musicInput" accept="audio/*,.m4a" multiple hidden>
+    <p id="musicUploadStatus" class="music-upload-status" role="status" aria-live="polite"></p>
+    <div class="player-card">
+      <div class="record-art">♫</div>
+      <div class="player-info">
+        <p class="section-kicker">NOW PLAYING</p>
+        <h3 id="songTitle">هنوز آهنگی انتخاب نشده</h3>
+        <audio id="audioPlayer" controls preload="metadata"></audio>
+        <div class="player-buttons"><button id="prevBtn" type="button">قبلی</button><button id="playBtn" type="button">پخش / توقف</button><button id="nextBtn" type="button">بعدی</button></div>
+      </div>
+    </div>
+    <ul id="playlist" class="playlist"></ul>
+  </section>
+
+  <section id="mafia" class="content-section mafia-section">
+    <div class="section-heading"><div><p class="section-kicker">FRIENDS HUB GAME ROOM</p><h2>🎭 اتاق مافیا</h2></div><span class="section-note">۴ تا ۱۵ بازیکن · گرداننده به انتخاب سازنده اتاق</span></div>
+    <div id="mafiaAuthRequired" class="mafia-notice">برای ساخت یا ورود به اتاق مافیا، ابتدا وارد حساب Friends Hub شو.</div>
+    <div id="mafiaLobbyActions" class="mafia-actions" hidden>
+      <label>ظرفیت اتاق
+        <select id="mafiaCapacity"><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option></select>
+      </label>
+      <button id="mafiaCreateBtn" type="button" class="mafia-primary">ساخت اتاق جدید</button>
+      <span class="mafia-divider">یا</span>
+      <input id="mafiaJoinCode" inputmode="numeric" maxlength="6" placeholder="کد ۶ رقمی اتاق">
+      <button id="mafiaJoinBtn" type="button">ورود به اتاق</button>
+    </div>
+    <p id="mafiaStatus" class="mafia-status" aria-live="polite"></p>
+    <div id="mafiaRoomPanel" class="mafia-room-panel" hidden>
+      <div class="mafia-room-top"><div><span class="section-kicker">ROOM CODE</span><strong id="mafiaRoomCode">------</strong></div><div><span id="mafiaPhaseLabel" class="mafia-phase">لابی</span><small id="mafiaPlayerCount">۰ / ۰ بازیکن</small><small id="mafiaModeratorLabel">گرداننده انتخاب نشده</small></div></div>
+      <div class="mafia-table-scene"><div class="mafia-table-center"><span>FRIENDS</span><b>MAFIA</b><small id="mafiaTableHint">منتظر بازیکنان...</small></div><div id="mafiaSeats" class="mafia-seats"></div></div>
+      <div id="mafiaHostControls" class="mafia-host-controls" hidden>
+        <label>انتخاب گرداننده <select id="mafiaModeratorSelect"></select></label>
+        <button id="mafiaChooseModeratorBtn" type="button">ثبت گرداننده</button>
+        <button id="mafiaStartBtn" type="button" class="mafia-primary">شروع بازی و پخش نقش‌ها</button>
+      </div>
+      <div id="mafiaRoleCard" class="mafia-role-card" hidden><span>نقش محرمانه تو</span><strong id="mafiaRoleName"></strong><small>این کارت فقط برای حساب خودت نمایش داده می‌شود.</small></div>
+      <div id="mafiaModeratorControls" class="mafia-host-controls" hidden>
+        <strong>پنل گرداننده</strong>
+        <button type="button" data-mafia-phase="night">🌙 شب</button>
+        <button type="button" data-mafia-phase="day">☀️ روز</button>
+        <button type="button" data-mafia-phase="voting">🗳️ رأی‌گیری</button>
+        <button type="button" data-mafia-phase="finished">🏁 پایان بازی</button>
+      </div>
+      <div id="mafiaVoicePanel" class="mafia-voice-panel">
+        <div><strong>🎙️ میکروفون و نوبت صحبت</strong><p id="mafiaVoiceStatus">برای فعال‌کردن صدا، اجازه میکروفون بده.</p></div>
+        <button id="mafiaMicBtn" type="button">🎤 فعال‌سازی میکروفون</button>
+        <label id="mafiaTurnWrap" hidden>نوبت صحبت
+          <select id="mafiaTurnSelect"></select>
+          <button id="mafiaSetTurnBtn" type="button">ثبت نوبت</button>
+        </label>
+        <div id="mafiaKickList" class="mafia-kick-list"></div>
+        <div id="mafiaAudioPeers" class="mafia-audio-peers" aria-live="polite"></div>
+      </div>
+      <button id="mafiaLeaveBtn" type="button" class="mafia-leave">بستن نمایش اتاق</button>
+    </div>
+  </section>
+
+  <section id="about" class="about-panel">
+    <p class="section-kicker">A LITTLE ABOUT US</p><h2>دوستی، موسیقی، خاطره.</h2>
+    <p>Friends Hub برای جمع خودمونه؛ فضایی برای کنار هم بودن، حتی وقتی از هم دوریم.</p>
+  </section>
+</main>
+
+<footer><div class="footer-brand">FRIENDS <span>HUB</span></div><p>ساخته‌شده برای جمع خودمون ♡</p><small>© 2026 Friends Hub</small></footer>
+
+<!-- پنجره پروفایل -->
+<div id="profileModal" class="modal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="profile"></div>
+  <article class="modal-card profile-card" role="dialog" aria-modal="true" aria-labelledby="profileName">
+    <button class="close-button" data-close="profile" aria-label="بستن">×</button>
+    <div id="profileAvatar" class="profile-avatar"></div>
+    <p class="section-kicker">MEMBER PROFILE</p>
+    <h2 id="profileName"></h2><p id="profileRole" class="profile-role"></p><p id="profileBio" class="profile-bio"></p>
+    <div class="profile-status"><span class="status-dot"></span> عضو Friends Hub</div>
+    <button id="openChatBtn" class="primary-button" type="button">💬 گفت‌وگو</button>
+    <div id="profileActions" class="profile-actions">
+      <button id="voiceCallBtn" type="button">📞 تماس صوتی</button>
+      <button id="videoCallBtn" type="button">🎥 تماس تصویری</button>
+      <button id="miniGameBtn" type="button">🎮 دعوت به بازی</button>
+    </div>
+    <p class="modal-hint">گفت‌وگو با حساب کاربری و اینترنت کار می‌کند. تماس صوتی و تصویری داخل خود Friends Hub انجام می‌شود؛ هر دو نفر باید وارد حساب خود باشند و اجازه میکروفون یا دوربین را بدهند.</p>
+  </article>
+</div>
+
+<!-- پنجره گفت‌وگو -->
+<div id="chatModal" class="modal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="chat"></div>
+  <article class="modal-card chat-card" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+    <button class="close-button" data-close="chat" aria-label="بستن">×</button>
+    <p class="section-kicker">PRIVATE SPACE</p><h2 id="chatTitle">گفت‌وگو</h2>
+    <div id="chatMessages" class="chat-messages"><p class="chat-notice">برای دریافت و ارسال پیام، هر دو نفر باید حساب کاربری داشته باشند و وارد شده باشند.</p></div>
+    <form id="chatForm" class="chat-form">
+      <input id="chatInput" type="text" maxlength="500" placeholder="پیامت را بنویس..." autocomplete="off" required>
+      <button type="submit">ارسال</button>
+    </form>
+  </article>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
