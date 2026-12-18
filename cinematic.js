@@ -78,7 +78,8 @@
     document.body.appendChild(splash);
     window.setTimeout(()=>{splash.classList.add("is-leaving");window.setTimeout(()=>{splash.remove();css.remove();},650);},2600);
   };
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",showStartupMark,{once:true});
-  else showStartupMark();
+  // The script is loaded at the end of body, so render the splash immediately.
+  // Do not wait for DOMContentLoaded: other startup scripts may delay that event.
+  showStartupMark();
 
 })();
