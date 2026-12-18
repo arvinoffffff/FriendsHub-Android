@@ -19,6 +19,7 @@ const members = [
 ];
 
 let supabaseClient=null;
+let supabaseInitPromise=null;
 let currentUser=null;
 let currentProfile=null;
 let activeMember=null;
@@ -54,10 +55,36 @@ function loadScript(src){
   return new Promise((resolve,reject)=>{
     const script=document.createElement("script");
     script.src=src;
-    script.onload=resolve;
-    script.onerror=reject;
+    script.async=true;
+    script.onload=()=>resolve();
+    script.onerror=()=>reject(new Error("بارگذاری کتابخانه از "+new URL(src).hostname+" ناموفق بود."));
     document.head.appendChild(script);
   });
+}
+
+async function ensureSupabaseClient(){
+  if(supabaseClient?.auth)return supabaseClient;
+  if(supabaseInitPromise)return supabaseInitPromise;
+  supabaseInitPromise=(async()=>{
+    const cdns=[
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+      "https://unpkg.com/@supabase/supabase-js@2"
+    ];
+    let lastError=null;
+    for(const src of cdns){
+      try{
+        if(typeof window.supabase?.createClient!=="function")await loadScript(src);
+        if(typeof window.supabase?.createClient!=="function")throw new Error("کتابخانه بارگذاری شد اما createClient در دسترس نیست.");
+        const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+        if(!client?.auth||typeof client.auth.getSession!=="function")throw new Error("ساخت اتصال Supabase کامل نشد.");
+        supabaseClient=client;
+        return client;
+      }catch(error){lastError=error;}
+    }
+    throw new Error("کتابخانه اتصال به سرور بارگذاری نشد. اینترنت یا دسترسی به CDN را بررسی کن. "+(lastError?.message||""));
+  })();
+  try{return await supabaseInitPromise;}
+  catch(error){supabaseInitPromise=null;throw error;}
 }
 
 function renderMemberOptions(){
@@ -109,6 +136,7 @@ function renderAdminMemberOptions(){
 }
 
 async function managerFunctionRequest(payload){
+  if(!supabaseClient?.auth)throw new Error("اتصال سرور آماده نیست؛ دوباره تلاش کن.");
   const {data:{session}}=await supabaseClient.auth.getSession();
   if(!session?.access_token)throw new Error("نشست مدیر معتبر نیست؛ دوباره وارد شو.");
   const response=await fetch(`${SUPABASE_URL}/functions/v1/member-auth`,{
@@ -252,6 +280,7 @@ function validateCredentials({name,password}){
 
 async function login(){
   try{
+    if(!supabaseClient?.auth)throw new Error("اتصال سرور هنوز آماده نیست؛ چند لحظه صبر کن و دوباره بزن.");
     const fields=getAuthFields();
     validateCredentials(fields);
     setStatus("در حال ورود...");
@@ -278,6 +307,7 @@ async function login(){
 }
 
 async function logout(){
+  if(!supabaseClient?.auth){setStatus("اتصال سرور آماده نیست؛ خروج انجام نشد.",true);return;}
   const {error}=await supabaseClient.auth.signOut();
   if(error)setStatus(error.message,true);
   else{
@@ -660,8 +690,11 @@ function renderPublicChatMessage(message){
   item.appendChild(time);box.appendChild(item);box.scrollTop=box.scrollHeight;
 }
 async function loadPublicChat(){
-  if(!supabaseClient)return;
   const box=byId("publicChatMessages");if(!box)return;
+  if(!supabaseClient){
+    box.innerHTML='<p class="chat-notice">در حال اتصال گفت‌وگوی عمومی به سرور…</p>';
+    return;
+  }
   const {data,error}=await supabaseClient.from("public_messages")
     .select("*").order("created_at",{ascending:true}).limit(300);
   if(error){setPublicChatStatus("گفت‌وگوی عمومی آماده نیست: "+error.message,true);return;}
@@ -1541,6 +1574,9 @@ async function setMafiaPhase(phase){
 async function init(){
   // اجزای اصلی سایت، مخصوصاً کارت اعضا، نباید به اتصال سوپابیس وابسته باشند.
   createAuthPanel();
+  const loginButton=byId("fhLogin");
+  if(loginButton){loginButton.disabled=true;loginButton.textContent="در حال اتصال به سرور…";}
+  setStatus("در حال آماده‌سازی اتصال امن به سرور…");
   renderMembers();
   if(byId("fhAddMemberBtn"))byId("fhAddMemberBtn").addEventListener("click",addMemberToServer);
   setupGallery();
@@ -1573,8 +1609,9 @@ async function init(){
   if(byId("miniGameBtn"))byId("miniGameBtn").onclick=()=>alert("دعوت بازی هنوز فعال نشده است.");
 
   try{
-    await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
-    supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    await ensureSupabaseClient();
+    if(loginButton){loginButton.disabled=false;loginButton.textContent="ورود";}
+    setStatus("اتصال سرور آماده است.");
     await loadMemberRoster();
     await refreshSession();
     await loadSavedMedia();
@@ -1582,7 +1619,9 @@ async function init(){
     if(currentUser)connectPublicChatRealtime();
     if(currentUser)renderMafiaAuthState();
   }catch(error){
-    setStatus("بخش ورود و گفت‌وگو فعلاً به سرور وصل نشد؛ نمایش اعضا همچنان فعال است. "+error.message,true);
+    if(loginButton){loginButton.disabled=true;loginButton.textContent="اتصال برقرار نشد";}
+    setPublicChatStatus("گفت‌وگوی عمومی به سرور وصل نشد: "+error.message,true);
+    setStatus("اتصال سرور آماده نشد؛ نمایش اعضا همچنان فعال است. "+error.message,true);
   }
 }
 
