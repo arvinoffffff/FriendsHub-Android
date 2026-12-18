@@ -1,4 +1,5 @@
 name: Deploy Friends Hub cinematic preview
+# Redeploy after Supabase client initialization fix
 
 on:
   push:
