@@ -841,7 +841,7 @@ async function showIncomingInvite(invite){
   incomingCallBox.id="fhIncomingCall";
   incomingCallBox.dir="rtl";
   incomingCallBox.style.cssText="position:fixed;inset:0;z-index:10001;background:#000b;display:grid;place-items:center;padding:18px;font-family:inherit";
-  incomingCallBox.innerHTML=`<div style="width:min(100%,360px);padding:24px;border-radius:18px;background:#171c29;border:1px solid #c6a34a;color:#fff;text-align:center"><h3 style="color:#e5c76c;margin-bottom:8px">تماس ورودی</h3><p id="fhIncomingText" style="margin-bottom:18px"></p><button id="fhAcceptCall" style="padding:10px 18px;border:0;border-radius:9px;background:#d6b85c;margin:4px;font-weight:bold">پاسخ</button><button id="fhRejectCall" style="padding:10px 18px;border:0;border-radius:9px;background:#41495a;color:#fff;margin:4px">رد تماس</button></div>`;
+  incomingCallBox.innerHTML=`<div class="fh-call-card"><p class="section-kicker">FRIENDS HUB · INCOMING</p><div class="fh-call-orbit"><span class="fh-call-avatar">✦</span></div><h3>تماس ورودی</h3><p id="fhIncomingText" style="color:#d5d9e3;margin:10px 0 18px"></p><div class="fh-call-actions"><div><button id="fhRejectCall" aria-label="رد تماس">✕</button><span class="fh-call-label">رد تماس</span></div><div><button id="fhAcceptCall" aria-label="پاسخ به تماس">☎</button><span class="fh-call-label">پاسخ</span></div></div></div>`;
   byId("fhIncomingText").textContent=(invite.fromName||"یکی از اعضا")+" با شما تماس "+(invite.mode==="video"?"تصویری":"صوتی")+" می‌گیرد.";
   document.body.appendChild(incomingCallBox);
   byId("fhAcceptCall").onclick=acceptIncomingCall;
