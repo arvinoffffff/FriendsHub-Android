@@ -1591,16 +1591,23 @@ async function setMafiaPhase(phase){
 
 async function init(){
   // اجزای اصلی سایت، مخصوصاً کارت اعضا، نباید به اتصال سوپابیس وابسته باشند.
-  createAuthPanel();
+  const safeSetup=(label,fn)=>{
+    try{fn();}
+    catch(error){
+      console.error("Friends Hub startup:",label,error);
+      setStatus("بخشی از برنامه بارگذاری نشد ("+label+"): "+(error?.message||error),true);
+    }
+  };
+  safeSetup("پنل ورود",createAuthPanel);
   const loginButton=byId("fhLogin");
   if(loginButton){loginButton.disabled=true;loginButton.textContent="در حال اتصال به سرور…";}
   setStatus("در حال آماده‌سازی اتصال امن به سرور…");
-  renderMembers();
+  safeSetup("فهرست اعضا",renderMembers);
   if(byId("fhAddMemberBtn"))byId("fhAddMemberBtn").addEventListener("click",addMemberToServer);
-  setupGallery();
-  setupMusic();
-  setupMafiaUI();
-  setupPublicChat();
+  safeSetup("گالری",setupGallery);
+  safeSetup("موسیقی",setupMusic);
+  safeSetup("مافیا",setupMafiaUI);
+  safeSetup("گفت‌وگوی عمومی",setupPublicChat);
 
   // بستن پنجره‌ها
   document.querySelectorAll("[data-close]").forEach(button=>{
