@@ -349,7 +349,7 @@ function renderMembers(){
 
   grid.innerHTML=members.map(member=>`
     <button type="button" class="member-card" data-member="${escapeHTML(member.name)}" aria-label="نمایش پروفایل ${escapeHTML(member.name)}">
-      <img class="member-avatar" src="https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(member.seed)}"
+      <img class="member-avatar" src="${escapeHTML(member.avatar_url||("https://api.dicebear.com/9.x/initials/svg?seed="+encodeURIComponent(member.seed)))}"
       alt="تصویر نمایه ${escapeHTML(member.name)}" loading="lazy">
       <h3>${escapeHTML(member.name)}</h3>
       <p>${escapeHTML(member.role)}</p>
@@ -363,6 +363,30 @@ function renderMembers(){
   });
 }
 
+async function updateMyProfileAvatar(file){
+  try{
+    if(!currentUser||!currentProfile)throw new Error("برای تغییر تصویر پروفایل ابتدا وارد حساب خودت شو.");
+    if(!file||!file.type.startsWith("image/"))throw new Error("لطفاً یک عکس انتخاب کن.");
+    if(file.size>5*1024*1024)throw new Error("حجم عکس پروفایل باید حداکثر ۵ مگابایت باشد.");
+    const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"jpg";
+    const id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
+    const path=`${currentUser.id}/avatars/${id}.${ext}`;
+    setStatus("در حال بارگذاری تصویر پروفایل...");
+    const {error:uploadError}=await supabaseClient.storage.from(MEDIA_BUCKET)
+      .upload(path,file,{contentType:file.type,upsert:false,cacheControl:"3600"});
+    if(uploadError)throw uploadError;
+    const {data:{publicUrl}}=supabaseClient.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+    const {error:updateError}=await supabaseClient.from("members")
+      .update({avatar_url:publicUrl}).eq("name",currentProfile.display_name);
+    if(updateError)throw updateError;
+    const member=members.find(item=>item.name===currentProfile.display_name);
+    if(member)member.avatar_url=publicUrl;
+    renderMembers();
+    if(member)openMember(member.name);
+    setStatus("تصویر پروفایل با موفقیت ذخیره شد.");
+  }catch(error){setStatus(error.message||"تغییر تصویر پروفایل انجام نشد.",true);}
+}
+
 function openMember(name){
   const member=members.find(m=>m.name===name);
   if(!member)return;
@@ -373,10 +397,12 @@ function openMember(name){
   if(avatarBox){
     avatarBox.innerHTML="";
     const avatar=document.createElement("img");
-    avatar.src=`https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(member.seed)}`;
+    avatar.src=member.avatar_url||`https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(member.seed)}`;
     avatar.alt="تصویر نمایه "+member.name;
     avatarBox.appendChild(avatar);
   }
+  const canEditAvatar=!!currentUser&&!!currentProfile&&currentProfile.display_name===member.name;
+  if(byId("changeProfileAvatarBtn"))byId("changeProfileAvatarBtn").hidden=!canEditAvatar;
 
   if(byId("profileName"))byId("profileName").textContent=member.name;
   if(byId("profileRole"))byId("profileRole").textContent=member.role;
@@ -1535,6 +1561,11 @@ async function init(){
     }
   });
 
+  if(byId("changeProfileAvatarBtn"))byId("changeProfileAvatarBtn").addEventListener("click",()=>byId("profileAvatarInput")?.click());
+  if(byId("profileAvatarInput"))byId("profileAvatarInput").addEventListener("change",async event=>{
+    const file=event.target.files?.[0];event.target.value="";
+    if(file)await updateMyProfileAvatar(file);
+  });
   if(byId("openChatBtn"))byId("openChatBtn").onclick=startChat;
   if(byId("chatForm"))byId("chatForm").addEventListener("submit",sendMessage);
   if(byId("voiceCallBtn"))byId("voiceCallBtn").onclick=()=>startCall("audio");
