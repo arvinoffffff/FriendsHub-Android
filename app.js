@@ -209,17 +209,17 @@ function createAuthPanel(){
     <button id="fhLogout" type="button" hidden>خروج</button>
     <p id="fhStatus" aria-live="polite"></p>
     <div id="fhAdminTools" class="fh-admin-tools" hidden>
-      <h4>🔐 مدیریت امنیت حساب اعضا</h4>
+      <div class="fh-admin-heading"><div><h4>🔐 پنل مدیریت حساب‌ها</h4><p>مدیریت رمز، نشست‌ها و حساب اعضای گروه</p></div><span class="fh-admin-owner">مدیر اصلی</span></div>
       <label for="fhAdminMember">انتخاب عضو</label>
       <select id="fhAdminMember"><option value="">در حال دریافت فهرست...</option></select>
-      <label for="fhAdminPassword">رمز جدید (حداقل ۶ نویسه)</label>
-      <input id="fhAdminPassword" type="password" minlength="6" maxlength="72" autocomplete="new-password" placeholder="رمز جدید عضو">
+      <label for="fhAdminPassword">رمز اولیه یا رمز جدید (۶ تا ۷۲ نویسه)</label>
+      <input id="fhAdminPassword" type="password" minlength="6" maxlength="72" autocomplete="new-password" placeholder="رمز عبور عضو را وارد کن">
       <div class="fh-admin-actions">
-        <button id="fhSetMemberPasswordBtn" type="button">تغییر رمز و خروج از همه دستگاه‌ها</button>
+        <button id="fhSetMemberPasswordBtn" type="button">تعیین / تغییر رمز و خروج از دستگاه‌ها</button>
         <button id="fhKickMemberBtn" type="button">فقط خروج از همه دستگاه‌ها</button>
         <button id="fhDeleteMemberBtn" class="fh-admin-danger" type="button">حذف کامل عضو و حساب کاربری</button>
       </div>
-      <small>این بخش فقط برای مدیر اصلی نمایش داده می‌شود. نشست‌های ورود مجدد باطل می‌شوند؛ توکن‌های دسترسیِ از قبل صادرشده ممکن است تا زمان انقضایشان معتبر بمانند.</small>
+      <small>از این قسمت می‌توانی برای عضو حساب بسازی و رمز اولیه تعیین کنی، رمز قبلی را عوض کنی یا او را از همه دستگاه‌ها خارج کنی. حذف کامل عضو برگشت‌پذیر نیست. این پنل فقط برای حساب مدیر اصلی نمایش داده می‌شود.</small>
     </div>
   `;
 
