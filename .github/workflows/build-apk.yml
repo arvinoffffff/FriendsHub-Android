@@ -2,7 +2,7 @@ name: Build Friends Hub APK (Capacitor)
 on:
   workflow_dispatch:
   push:
-    branches: [ friendshub-web-deploy ]
+    branches: [ friendshub-web-deploy, v2-cinematic-design ]
 
 permissions:
   contents: read
