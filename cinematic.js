@@ -50,13 +50,14 @@
   // Animated Friends Hub startup mark
   const showStartupMark=()=>{
     let splash=document.getElementById("fh-startup-splash");
+    let css=null;
     if(!splash){
       splash=document.createElement("div");
     splash.id="fh-startup-splash";
     splash.setAttribute("role","img");
     splash.setAttribute("aria-label","Friends Hub");
     splash.innerHTML='<div class="fh-splash-orbit fh-splash-orbit-one"></div><div class="fh-splash-orbit fh-splash-orbit-two"></div><div class="fh-splash-logo">FH</div><div class="fh-splash-name">FRIENDS <span>HUB</span></div><div class="fh-splash-tagline">خانه دوستان؛ خانه خاطرات مشترک</div><div class="fh-splash-progress"><i></i></div>';
-    const css=document.createElement("style");
+    css=document.createElement("style");
     css.textContent=`
       #fh-startup-splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#202b42 0%,#101522 48%,#090d16 100%);color:#f5e7b6;opacity:1;transition:opacity .55s ease,visibility .55s ease}
       #fh-startup-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
@@ -78,7 +79,7 @@
     document.head.appendChild(css);
     }
     if(!splash.isConnected)document.body.appendChild(splash);
-    window.setTimeout(()=>{splash.classList.add("is-leaving");window.setTimeout(()=>{splash.remove();css.remove();},650);},2600);
+    window.setTimeout(()=>{splash.classList.add("is-leaving");window.setTimeout(()=>{splash.remove();css?.remove();},650);},2600);
   };
   // The script is loaded at the end of body, so render the splash immediately.
   // Do not wait for DOMContentLoaded: other startup scripts may delay that event.
