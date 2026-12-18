@@ -78,7 +78,7 @@ function init(){
   Object.entries(pageMap).forEach(([key,page])=>{page.hidden=key!==id;page.classList.toggle("is-active",key===id);});
   shell.querySelectorAll("[data-route]").forEach(b=>b.classList.toggle("active",b.dataset.route===id));
   if(!replace)history.replaceState(null,"","#"+id);
-  window.scrollTo({top:0,behavior:"smooth"});
+  try{window.scrollTo({top:0,behavior:"smooth"});}catch(_){try{window.scrollTo(0,0);}catch(__){}}
   if(window.FriendsHubCinematic?.page)window.FriendsHubCinematic.page(id);
  }
  shell.addEventListener("click",e=>{
