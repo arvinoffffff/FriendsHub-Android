@@ -735,7 +735,7 @@ function connectPublicChatRealtime(){
   if(!supabaseClient||!currentUser)return;
   if(publicChatChannel)supabaseClient.removeChannel(publicChatChannel);
   publicChatChannel=supabaseClient.channel("fh-public-chat")
-    .on("postgres_changes",{event:"INSERT",schema:"public",table:"public_messages"},payload=>renderPublicChatMessage(payload.new))
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"public_messages"},payload=>{renderPublicChatMessage(payload.new);if(payload.new?.sender_id!==currentUser?.id)window.FriendsHubCinematic?.notify("پیام جدید",(payload.new?.sender_name||"یکی از اعضا")+" پیامی فرستاد.");})
     .on("postgres_changes",{event:"DELETE",schema:"public",table:"public_messages"},payload=>{
       const oldId=payload.old?.id;
       if(oldId!==undefined){byId("publicChatMessages")?.querySelector(`[data-public-message="${oldId}"]`)?.remove();}
