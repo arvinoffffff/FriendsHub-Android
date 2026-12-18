@@ -348,3 +348,12 @@ main{width:min(1120px,100%);margin:0 auto;padding:0 16px 96px}
 .change-avatar-button{display:block;margin:0 auto 14px;padding:9px 14px;border:1px solid rgba(212,175,55,.4);border-radius:10px;background:#252c3e;color:#e5c76c;font:inherit;font-size:12px;cursor:pointer}
 .change-avatar-button[hidden]{display:none!important}
 .member-avatar{object-fit:cover}
+
+
+/* Restored owner account-management panel */
+.fh-admin-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.fh-admin-heading h4{margin:0 0 5px;color:#e5c76c;font-size:16px}
+.fh-admin-heading p{margin:0;color:#aeb8c9;font-size:12px;line-height:1.8}
+.fh-admin-owner{display:inline-flex;align-items:center;padding:5px 10px;border:1px solid rgba(212,175,55,.45);border-radius:20px;background:rgba(212,175,55,.1);color:#e5c76c;font-size:11px;white-space:nowrap}
+.fh-admin-tools{box-shadow:0 12px 30px rgba(0,0,0,.18)}
+.fh-admin-tools select:focus,.fh-admin-tools input:focus{outline:2px solid rgba(229,199,108,.55);outline-offset:2px}
