@@ -53,6 +53,8 @@ jobs:
           test -s www/cinematic.js
           test -s www/navigation.js
           node --check www/app.js
+          node --check www/cinematic.js
+          node --check www/navigation.js
           node --check www/v2.js
           node --check www/public-calls.js
           node --check www/arcade.js
