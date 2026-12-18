@@ -2,7 +2,7 @@ name: Build Friends Hub APK (Capacitor)
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ friendshub-web-deploy ]
 
 permissions:
   contents: read
@@ -49,6 +49,7 @@ jobs:
           node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.friendshub.mobile',appName:'Friends Hub',webDir:'www',server:{androidScheme:'https'}},null,2))"
           mkdir -p www
           cp -R FriendsHub-Android/app/src/main/assets/www/. www/
+          cp index.html app.js style.css www/
           node --check www/app.js
           node --check www/v2.js
           node --check www/public-calls.js
