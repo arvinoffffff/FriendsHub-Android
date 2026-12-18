@@ -49,8 +49,9 @@
 
   // Animated Friends Hub startup mark
   const showStartupMark=()=>{
-    if(document.getElementById("fh-startup-splash"))return;
-    const splash=document.createElement("div");
+    let splash=document.getElementById("fh-startup-splash");
+    if(!splash){
+      splash=document.createElement("div");
     splash.id="fh-startup-splash";
     splash.setAttribute("role","img");
     splash.setAttribute("aria-label","Friends Hub");
@@ -75,7 +76,8 @@
       @media(prefers-reduced-motion:reduce){#fh-startup-splash *{animation:none!important}}
     `;
     document.head.appendChild(css);
-    document.body.appendChild(splash);
+    }
+    if(!splash.isConnected)document.body.appendChild(splash);
     window.setTimeout(()=>{splash.classList.add("is-leaving");window.setTimeout(()=>{splash.remove();css.remove();},650);},2600);
   };
   // The script is loaded at the end of body, so render the splash immediately.
