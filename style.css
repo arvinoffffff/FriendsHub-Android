@@ -551,3 +551,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
  .chat-card{padding:58px 15px 18px}
  .chat-card .chat-close-button{top:9px!important;left:10px!important}
 }
+
+
+/* Instant mobile taps: avoid legacy WebView double-tap delay on controls. */
+button,a,input,select,textarea,[role="button"],[onclick],
+.chat-close-button,.fh-feature-card,.fh-bottom-nav button,.fh-bottom-nav a{
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+button,a,[role="button"],[onclick]{
+  cursor:pointer;
+}
