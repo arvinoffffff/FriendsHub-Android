@@ -67,7 +67,7 @@ function fetchWithTimeout(input,init={}){
     .finally(()=>clearTimeout(timer));
 }
 
-function loadScript(src,timeoutMs=9000){
+function loadScript(src,timeoutMs=12000){
   return new Promise((resolve,reject)=>{
     const script=document.createElement("script");
     script.src=src;
@@ -77,27 +77,44 @@ function loadScript(src,timeoutMs=9000){
       if(settled)return;
       settled=true;
       clearTimeout(timer);
+      script.onload=null;
+      script.onerror=null;
       if(error){script.remove();reject(error);}
       else resolve();
     };
-    const timer=setTimeout(()=>finish(new Error("مهلت اتصال به سرویس کتابخانه تمام شد؛ اینترنت یا دسترسی به CDN را بررسی کن.")),timeoutMs);
+    const timer=setTimeout(()=>finish(new Error("بارگذاری کتابخانه بیش از حد طول کشید: "+src)),timeoutMs);
     script.onload=()=>finish();
-    script.onerror=()=>finish(new Error("بارگذاری کتابخانه از "+new URL(src).hostname+" ناموفق بود."));
+    script.onerror=()=>finish(new Error("فایل کتابخانه در دسترس نیست: "+new URL(src,window.location.href).hostname));
     document.head.appendChild(script);
   });
+}
+
+async function loadSupabaseSdk(){
+  if(typeof window.supabase?.createClient==="function")return;
+  const sources=[
+    "./supabase.min.js",
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1",
+    "https://unpkg.com/@supabase/supabase-js@2.120.1"
+  ];
+  const errors=[];
+  for(const src of sources){
+    try{
+      await loadScript(src,15000);
+      if(typeof window.supabase?.createClient==="function")return;
+      errors.push(src+": فایل بارگذاری شد اما createClient پیدا نشد.");
+    }catch(error){
+      errors.push(error.message||String(error));
+    }
+  }
+  throw new Error("کتابخانه اتصال Supabase از فایل داخلی و دو CDN بارگذاری نشد. اینترنت را بررسی کن و دوباره تلاش کن. "+errors.join(" | "));
 }
 
 async function ensureSupabaseClient(){
   if(supabaseClient?.auth)return supabaseClient;
   if(supabaseInitPromise)return supabaseInitPromise;
   supabaseInitPromise=(async()=>{
-    // The SDK is bundled with the site and APK; never block startup on third-party CDNs.
-    if(typeof window.supabase?.createClient!=="function"){
-      await loadScript("./supabase.min.js",5000);
-    }
-    if(typeof window.supabase?.createClient!=="function"){
-      throw new Error("کتابخانهٔ اتصال داخلی بارگذاری نشد؛ نسخهٔ تازهٔ برنامه را نصب یا صفحه را به‌روزرسانی کن.");
-    }
+    // Prefer the bundled SDK; use two pinned CDN mirrors only as a web-deployment fallback.
+    await loadSupabaseSdk();
     const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:fetchWithTimeout}});
     if(!client?.auth||typeof client.auth.getSession!=="function")throw new Error("ساخت اتصال Supabase کامل نشد.");
     supabaseClient=client;
