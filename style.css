@@ -97,6 +97,10 @@ footer small { font-size: 11px; }
   border-radius: 22px; background: #171c29; box-shadow: 0 20px 70px rgba(0,0,0,.45);
 }
 .close-button { position: absolute; top: 8px; left: 13px; border: 0; background: transparent; color: #d7d9df; font-size: 30px; cursor: pointer; }
+/* Keep every modal close control visible and tappable above modal content. */
+.modal .close-button{position:absolute!important;top:10px!important;left:12px!important;right:auto!important;z-index:20!important;display:grid!important;place-items:center!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;border:1px solid rgba(238,197,101,.85)!important;border-radius:50%!important;background:#101a2b!important;color:#ffe5a0!important;font-size:30px!important;font-weight:700!important;line-height:1!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;box-shadow:0 4px 20px rgba(0,0,0,.65),0 0 14px rgba(238,197,101,.2)!important;}
+.modal .close-button:focus-visible{outline:3px solid #fff0bd!important;outline-offset:3px!important}
+.modal .close-button:active{transform:scale(.94)!important}
 .profile-avatar img { width: 100px; height: 100px; border-radius: 50%; background: #293044; margin-bottom: 10px; }
 .profile-role { color: #e5c76c; font-size: 13px; }
 .profile-bio { color: #b5bac6; margin: 10px 0; }
