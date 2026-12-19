@@ -21,6 +21,7 @@ const members = [
 
 let supabaseClient=null;
 let supabaseInitPromise=null;
+let loginBusy=false;
 let currentUser=null;
 let currentProfile=null;
 let activeMember=null;
@@ -50,6 +51,20 @@ function setStatus(message,isError=false){
     el.textContent=message;
     el.style.color=isError?"#ff8c8c":"#b9d8c2";
   }
+}
+
+function fetchWithTimeout(input,init={}){
+  const rawUrl=typeof input==="string"?input:(input?.url||"");
+  const isStorage=rawUrl.includes("/storage/v1/object/");
+  const timeoutMs=isStorage?120000:15000;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  return fetch(input,{...init,signal:controller.signal})
+    .catch(error=>{
+      if(error?.name==="AbortError")throw new Error(isStorage?"بارگذاری فایل بیش از حد طول کشید؛ اتصال اینترنت را بررسی کن.":"سرور در ۱۵ ثانیه پاسخ نداد؛ اتصال اینترنت یا وضعیت سرور را بررسی کن و دوباره تلاش کن.");
+      throw error;
+    })
+    .finally(()=>clearTimeout(timer));
 }
 
 function loadScript(src,timeoutMs=9000){
@@ -83,7 +98,7 @@ async function ensureSupabaseClient(){
     if(typeof window.supabase?.createClient!=="function"){
       throw new Error("کتابخانهٔ اتصال داخلی بارگذاری نشد؛ نسخهٔ تازهٔ برنامه را نصب یا صفحه را به‌روزرسانی کن.");
     }
-    const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:fetchWithTimeout}});
     if(!client?.auth||typeof client.auth.getSession!=="function")throw new Error("ساخت اتصال Supabase کامل نشد.");
     supabaseClient=client;
     return client;
@@ -284,22 +299,24 @@ function validateCredentials({name,password}){
 }
 
 async function login(){
+  const button=byId("fhLogin");
+  if(loginBusy)return;
+  loginBusy=true;
+  if(button){button.disabled=true;button.textContent="در حال ورود…";}
+  setStatus("در حال ورود...");
   try{
-    // Re-check/await the client here as well, so a fast tap or delayed WebView
-    // startup can never dereference a null supabaseClient.auth.
     await ensureSupabaseClient();
     if(!supabaseClient?.auth)throw new Error("اتصال سرور آماده نشد؛ صفحه را تازه‌سازی کن و دوباره تلاش کن.");
     const fields=getAuthFields();
     validateCredentials(fields);
-    setStatus("در حال ورود...");
 
-    const response=await fetch(`${SUPABASE_URL}/functions/v1/member-auth`,{
+    const response=await fetchWithTimeout(`${SUPABASE_URL}/functions/v1/member-auth`,{
       method:"POST",
       headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},
       body:JSON.stringify({action:"login",name:fields.name,password:fields.password})
     });
     const result=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(result.error||"ورود انجام نشد؛ دوباره تلاش کن.");
+    if(!response.ok)throw new Error(result.error||`ورود انجام نشد (کد ${response.status}). دوباره تلاش کن.`);
     if(!result.access_token||!result.refresh_token)throw new Error("پاسخ ورود از سرور کامل نبود.");
 
     const {error}=await supabaseClient.auth.setSession({
@@ -309,10 +326,13 @@ async function login(){
     if(error)throw error;
     const sessionState=await refreshSession();
     setStatus(sessionState?.profileLoadError
-      ? "ورود با موفقیت انجام شد، اما دریافت پروفایل کامل نشد. اتصال اینترنت را بررسی کن و صفحه را تازه‌سازی کن."
+      ? "ورود انجام شد، اما دریافت پروفایل کامل نشد. صفحه را تازه‌سازی کن."
       : "با موفقیت وارد شدی.");
   }catch(error){
     setStatus(error.message||"ورود انجام نشد.",true);
+  }finally{
+    loginBusy=false;
+    if(button){button.disabled=false;button.textContent="ورود";}
   }
 }
 
