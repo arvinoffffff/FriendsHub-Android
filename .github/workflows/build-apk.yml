@@ -81,6 +81,15 @@ jobs:
           node -e "require('sharp')('assets/icon.svg').resize(1024,1024).png().toFile('assets/icon.png')"
           npx capacitor-assets generate --android
           npx cap sync android
+          # Verify the exact web entrypoint Capacitor will load inside the APK.
+          test -s android/app/src/main/assets/public/index.html
+          grep -q 'fh-startup-splash' android/app/src/main/assets/public/index.html
+          test -s android/app/src/main/assets/public/app.js
+          test -s android/app/src/main/assets/public/style.css
+          echo "Capacitor web assets verified:"
+          find android/app/src/main/assets/public -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
+          echo "Generated launcher activity:"
+          grep -n 'android.intent.action.MAIN\|android.intent.category.LAUNCHER' android/app/src/main/AndroidManifest.xml
 
       - name: Build debug APK
         run: |
