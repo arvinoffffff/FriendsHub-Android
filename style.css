@@ -562,3 +562,30 @@ button,a,input,select,textarea,[role="button"],[onclick],
 button,a,[role="button"],[onclick]{
   cursor:pointer;
 }
+
+
+/* Private conversation close control: keep the X visible and easy to tap on phones. */
+#fhPrivateChatCloseBtn{
+  position:absolute!important;
+  top:10px!important;
+  left:12px!important;
+  z-index:30!important;
+  display:grid!important;
+  place-items:center!important;
+  width:48px!important;
+  height:48px!important;
+  min-width:48px!important;
+  min-height:48px!important;
+  padding:0!important;
+  border:1px solid rgba(238,197,101,.95)!important;
+  border-radius:50%!important;
+  background:#101a2b!important;
+  color:#ffe5a0!important;
+  font-size:32px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+  touch-action:manipulation!important;
+}
