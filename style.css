@@ -111,7 +111,18 @@ footer small { font-size: 11px; }
 .profile-actions button:active { transform: scale(.98); }
 #miniGameBtn { grid-column: 1 / -1; background: linear-gradient(135deg,#b38b32,#e5c76c); color: #10131d; font-weight: 700; }
 .modal-hint { color: #8f96a5; font-size: 11px; margin-top: 15px; }
-.chat-card { text-align: right; }
+.chat-card { text-align: right; padding-top: 58px; }
+.chat-card .chat-close-button{
+  position:absolute!important;top:10px!important;left:12px!important;right:auto!important;
+  z-index:8!important;display:grid!important;place-items:center!important;
+  width:42px!important;height:42px!important;padding:0!important;margin:0!important;
+  border:1px solid rgba(233,198,109,.72)!important;border-radius:50%!important;
+  background:rgba(12,19,33,.96)!important;color:#ffe5a0!important;
+  font-size:29px!important;line-height:1!important;box-shadow:0 4px 18px #0009!important;
+  opacity:1!important;visibility:visible!important;cursor:pointer!important;
+}
+.chat-card .chat-close-button:focus-visible{outline:2px solid #f4d57c;outline-offset:3px}
+.chat-card .chat-close-button:active{transform:scale(.94)}
 .chat-card h2 { margin-bottom: 15px; }
 .chat-messages { height: min(42vh, 330px); overflow-y: auto; padding: 12px; background: #101521; border-radius: 12px; }
 .chat-notice { color: #9299a8; font-size: 11px; text-align: center; margin-bottom: 12px; }
@@ -516,4 +527,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
  .fh-page .section-heading h2{font-size:19px}
  .fh-page .chat-messages{height:55svh}
  .fh-bottom-nav{padding-top:10px}
+}
+
+
+/* Consistent spacing and mobile-safe account form layout */
+.fh-page{padding-inline:clamp(4px,1.2vw,14px);padding-bottom:42px}
+.fh-page-heading{margin:18px 0 26px;gap:14px}
+.fh-page .content-section{padding:18px 0 38px}
+.fh-page .section-heading{gap:14px}
+#fhAuthPanel{padding:clamp(18px,4vw,28px)!important;border-radius:20px!important}
+#fhAuthPanel>h3{margin:0 0 18px;line-height:1.7}
+#fhAuthPanel>label{margin:14px 4px 7px!important}
+#fhAuthPanel>select,#fhAuthPanel>input{width:100%;max-width:100%;min-height:46px;box-sizing:border-box;margin:5px 0 10px!important;border:1px solid #3b465b;border-radius:10px;background:#0d1524;color:#fff;font:inherit}
+#fhAuthPanel>button{min-height:44px;margin:8px 5px 4px!important;padding:10px 22px!important}
+#fhStatus{min-height:1.6em;margin:12px 2px 6px;line-height:1.9;overflow-wrap:anywhere}
+@media(max-width:520px){
+ .fh-page-heading{margin:14px 0 22px}
+ .fh-page-description{line-height:1.9}
+ .chat-card{padding:58px 15px 18px}
+ .chat-card .chat-close-button{top:9px!important;left:10px!important}
 }
