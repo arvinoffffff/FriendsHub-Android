@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css">
   <style>
     /* Native first-paint splash: visible even before any JavaScript executes. */
-    #fh-startup-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#202b42 0%,#101522 48%,#090d16 100%);color:#f5e7b6;opacity:1;pointer-events:auto;animation:fhSplashFailsafe 4.2s ease 1 forwards}
+    #fh-startup-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#202b42 0%,#101522 48%,#090d16 100%);color:#f5e7b6;opacity:1;pointer-events:auto;animation:fhSplashFailsafe 12s ease 1 forwards}
     #fh-startup-splash .fh-splash-logo{width:104px;height:104px;display:grid;place-items:center;border:1px solid #e3c36a;border-radius:30px;background:linear-gradient(145deg,#29364d,#111827);box-shadow:0 0 24px #d6b65d55,inset 0 0 22px #d6b65d22;color:#f2d47d;font:800 42px/1 Arial,sans-serif;letter-spacing:-2px;animation:fhLogoReveal 1.15s ease both,fhLogoFloat 2.4s ease-in-out 1.15s infinite}
     #fh-startup-splash .fh-splash-orbit{position:absolute;width:154px;height:154px;border:1px solid #d6b65d66;border-radius:38px;transform:rotate(45deg);animation:fhOrbit 3s linear infinite}
     #fh-startup-splash .fh-splash-orbit-two{width:190px;height:190px;border-color:#d6b65d33;animation-direction:reverse;animation-duration:4.5s}
@@ -228,8 +228,8 @@
   });
 })();
 </script>
-<script src="cinematic.js?v=boot-fix-20261219a"></script>
+<script src="cinematic.js?v=boot-fix-20261219c"></script>
 <script src="app.js?v=boot-guard-20261219b"></script>
-<script src="navigation.js?v=boot-guard-20261219a"></script>
+<script src="navigation.js?v=boot-guard-20261219c"></script>
 </body>
 </html>
