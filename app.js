@@ -290,7 +290,10 @@ function validateCredentials({name,password}){
 
 async function login(){
   try{
-    if(!supabaseClient?.auth)throw new Error("اتصال سرور هنوز آماده نیست؛ چند لحظه صبر کن و دوباره بزن.");
+    // Re-check/await the client here as well, so a fast tap or delayed WebView
+    // startup can never dereference a null supabaseClient.auth.
+    await ensureSupabaseClient();
+    if(!supabaseClient?.auth)throw new Error("اتصال سرور آماده نشد؛ صفحه را تازه‌سازی کن و دوباره تلاش کن.");
     const fields=getAuthFields();
     validateCredentials(fields);
     setStatus("در حال ورود...");
@@ -335,6 +338,8 @@ async function logout(){
 }
 
 async function refreshSession(){
+  await ensureSupabaseClient();
+  if(!supabaseClient?.auth)throw new Error("اتصال احراز هویت آماده نیست.");
   const {data,error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError)throw sessionError;
   currentUser=data.session?.user||null;
@@ -1639,6 +1644,8 @@ async function init(){
     if(file)await updateMyProfileAvatar(file);
   });
   if(byId("openChatBtn"))byId("openChatBtn").onclick=startChat;
+  // Dedicated close handler for the private conversation (independent of modal delegation).
+  if(byId("fhPrivateChatCloseBtn"))byId("fhPrivateChatCloseBtn").addEventListener("click",()=>closeModal("chat"));
   if(byId("chatForm"))byId("chatForm").addEventListener("submit",sendMessage);
   if(byId("voiceCallBtn"))byId("voiceCallBtn").onclick=()=>startCall("audio");
   if(byId("videoCallBtn"))byId("videoCallBtn").onclick=()=>startCall("video");
