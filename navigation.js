@@ -89,6 +89,8 @@ function init(){
  window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(pageMap[id]&&id!==current)go(id,true);});
  go(routes.some(r=>r.id===location.hash.slice(1))?location.hash.slice(1):"home",true);
  window.FriendsHubNavigation={go,get current(){return current;}};
+ // Reveal the app only after its page shell and initial route are mounted.
+ window.FriendsHubHideStartupSplash?.();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
