@@ -76,23 +76,17 @@ async function ensureSupabaseClient(){
   if(supabaseClient?.auth)return supabaseClient;
   if(supabaseInitPromise)return supabaseInitPromise;
   supabaseInitPromise=(async()=>{
-    const cdns=[
-      "./supabase.min.js",
-      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
-      "https://unpkg.com/@supabase/supabase-js@2"
-    ];
-    let lastError=null;
-    for(const src of cdns){
-      try{
-        if(typeof window.supabase?.createClient!=="function")await loadScript(src);
-        if(typeof window.supabase?.createClient!=="function")throw new Error("کتابخانه بارگذاری شد اما createClient در دسترس نیست.");
-        const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-        if(!client?.auth||typeof client.auth.getSession!=="function")throw new Error("ساخت اتصال Supabase کامل نشد.");
-        supabaseClient=client;
-        return client;
-      }catch(error){lastError=error;}
+    // The SDK is bundled with the site and APK; never block startup on third-party CDNs.
+    if(typeof window.supabase?.createClient!=="function"){
+      await loadScript("./supabase.min.js",5000);
     }
-    throw new Error("کتابخانه اتصال به سرور بارگذاری نشد. اینترنت یا دسترسی به CDN را بررسی کن. "+(lastError?.message||""));
+    if(typeof window.supabase?.createClient!=="function"){
+      throw new Error("کتابخانهٔ اتصال داخلی بارگذاری نشد؛ نسخهٔ تازهٔ برنامه را نصب یا صفحه را به‌روزرسانی کن.");
+    }
+    const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    if(!client?.auth||typeof client.auth.getSession!=="function")throw new Error("ساخت اتصال Supabase کامل نشد.");
+    supabaseClient=client;
+    return client;
   })();
   try{return await supabaseInitPromise;}
   catch(error){supabaseInitPromise=null;throw error;}
@@ -1664,17 +1658,21 @@ async function init(){
     return;
   }
 
-  try{await loadMemberRoster();}
-  catch(error){console.warn("Friends Hub member roster:",error);setStatus("اتصال برقرار است، اما دریافت فهرست اعضا کامل نشد. "+(error.message||""),true);}
-
-  try{await refreshSession();}
-  catch(error){console.warn("Friends Hub session restore:",error);setStatus("اتصال برقرار است، اما بازیابی نشست انجام نشد. "+(error.message||""),true);}
-
-  try{await loadSavedMedia();}
-  catch(error){console.warn("Friends Hub saved media:",error);}
-
-  try{await loadPublicChat();}
-  catch(error){setPublicChatStatus("گفت‌وگوی عمومی بارگذاری نشد: "+(error.message||"خطای شبکه"),true);}
+  // Load independent server-backed sections concurrently to reduce startup wait time.
+  const startupTasks=await Promise.allSettled([
+    loadMemberRoster(),
+    refreshSession(),
+    loadSavedMedia(),
+    loadPublicChat()
+  ]);
+  const taskNames=["فهرست اعضا","بازیابی نشست","گالری و موسیقی","گفت‌وگوی عمومی"];
+  startupTasks.forEach((result,index)=>{
+    if(result.status==="rejected"){
+      console.warn("Friends Hub startup "+taskNames[index]+":",result.reason);
+      if(index===3)setPublicChatStatus("گفت‌وگوی عمومی بارگذاری نشد: "+(result.reason?.message||"خطای شبکه"),true);
+      else if(index===0||index===1)setStatus("اتصال برقرار است، اما "+taskNames[index]+" کامل نشد.",true);
+    }
+  });
 
   if(currentUser)connectPublicChatRealtime();
   if(currentUser)renderMafiaAuthState();
