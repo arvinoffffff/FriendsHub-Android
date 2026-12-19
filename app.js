@@ -76,6 +76,7 @@ async function ensureSupabaseClient(){
   if(supabaseInitPromise)return supabaseInitPromise;
   supabaseInitPromise=(async()=>{
     const cdns=[
+      "./supabase.min.js",
       "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
       "https://unpkg.com/@supabase/supabase-js@2"
     ];
