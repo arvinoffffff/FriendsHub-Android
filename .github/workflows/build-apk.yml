@@ -46,9 +46,12 @@ jobs:
       - name: Prepare Capacitor project
         run: |
           npm init -y
-          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0
+          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0 @supabase/supabase-js@2
           node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.friendshub.mobile',appName:'Friends Hub',webDir:'www',server:{androidScheme:'https'}},null,2))"
           mkdir -p www
+          # Bundle Supabase SDK inside the APK so startup does not depend on external CDNs.
+          cp node_modules/@supabase/supabase-js/dist/umd/supabase.js www/supabase.min.js
+          test -s www/supabase.min.js
           cp -R FriendsHub-Android/app/src/main/assets/www/. www/
           cp index.html app.js style.css cinematic.js navigation.js www/
           test -s www/cinematic.js
