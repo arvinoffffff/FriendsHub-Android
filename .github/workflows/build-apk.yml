@@ -60,6 +60,21 @@ jobs:
           node --check www/public-calls.js
           node --check www/arcade.js
           npx cap add android
+          # Replace the generated Capacitor launcher with the project's WebView launcher.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("FriendsHub-Android/app/src/main/java/com/friendshub/app/MainActivity.java").read_text()
+          source = source.replace("package com.friendshub.app;", "package com.friendshub.mobile;")
+          source = source.replace("https://appassets.androidplatform.net/assets/www/index.html", "https://appassets.androidplatform.net/assets/public/index.html")
+          source = source.replace('host.equals("cdn.jsdelivr.net")', 'host.equals("cdn.jsdelivr.net")||host.equals("unpkg.com")')
+          candidates = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one generated MainActivity.java, found {len(candidates)}")
+          candidates[0].write_text(source)
+          print("Installed custom launcher:", candidates[0])
+          print("Verified launch URL:", "assets/public/index.html" in source)
+          PY
           python3 - <<'PY'
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
