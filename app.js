@@ -1,4 +1,5 @@
 // FRIENDS HUB — Online Chat
+// Auth startup and private-chat close controls hardened for the current Android build.
 "use strict";
 
 const SUPABASE_URL = "https://akednqaatzeqjcxmzlcv.supabase.co";
