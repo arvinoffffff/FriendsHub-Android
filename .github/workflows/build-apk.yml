@@ -1,4 +1,5 @@
 name: Build Friends Hub APK (Capacitor)
+# Rebuild after the 2026-12-19 startup, spacing, and private-chat fixes.
 on:
   workflow_dispatch:
   push:
