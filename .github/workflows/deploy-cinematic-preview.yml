@@ -27,6 +27,17 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: v2-cinematic-design
+      - name: Bundle Supabase SDK for offline startup
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install and bundle Supabase SDK
+        run: |
+          npm init -y
+          npm install --no-save @supabase/supabase-js@2
+          cp node_modules/@supabase/supabase-js/dist/umd/supabase.js ./supabase.min.js
+          test -s ./supabase.min.js
+          echo "Bundled local Supabase SDK: $(wc -c < ./supabase.min.js) bytes"
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
