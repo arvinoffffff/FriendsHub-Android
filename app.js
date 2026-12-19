@@ -51,13 +51,22 @@ function setStatus(message,isError=false){
   }
 }
 
-function loadScript(src){
+function loadScript(src,timeoutMs=9000){
   return new Promise((resolve,reject)=>{
     const script=document.createElement("script");
     script.src=src;
     script.async=true;
-    script.onload=()=>resolve();
-    script.onerror=()=>reject(new Error("بارگذاری کتابخانه از "+new URL(src).hostname+" ناموفق بود."));
+    let settled=false;
+    const finish=(error)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      if(error){script.remove();reject(error);}
+      else resolve();
+    };
+    const timer=setTimeout(()=>finish(new Error("مهلت اتصال به سرویس کتابخانه تمام شد؛ اینترنت یا دسترسی به CDN را بررسی کن.")),timeoutMs);
+    script.onload=()=>finish();
+    script.onerror=()=>finish(new Error("بارگذاری کتابخانه از "+new URL(src).hostname+" ناموفق بود."));
     document.head.appendChild(script);
   });
 }
@@ -1635,19 +1644,30 @@ async function init(){
 
   try{
     await ensureSupabaseClient();
+    // ورود را بلافاصله پس از آماده‌شدن کلاینت فعال کن؛ بارگذاری داده‌های جانبی نباید آن را قفل کند.
     if(loginButton){loginButton.disabled=false;loginButton.textContent="ورود";}
     setStatus("اتصال سرور آماده است.");
-    await loadMemberRoster();
-    await refreshSession();
-    await loadSavedMedia();
-    await loadPublicChat();
-    if(currentUser)connectPublicChatRealtime();
-    if(currentUser)renderMafiaAuthState();
   }catch(error){
     if(loginButton){loginButton.disabled=true;loginButton.textContent="اتصال برقرار نشد";}
     setPublicChatStatus("گفت‌وگوی عمومی به سرور وصل نشد: "+error.message,true);
-    setStatus("اتصال سرور آماده نشد؛ نمایش اعضا همچنان فعال است. "+error.message,true);
+    setStatus("اتصال سرور آماده نشد. "+error.message,true);
+    return;
   }
+
+  try{await loadMemberRoster();}
+  catch(error){console.warn("Friends Hub member roster:",error);setStatus("اتصال برقرار است، اما دریافت فهرست اعضا کامل نشد. "+(error.message||""),true);}
+
+  try{await refreshSession();}
+  catch(error){console.warn("Friends Hub session restore:",error);setStatus("اتصال برقرار است، اما بازیابی نشست انجام نشد. "+(error.message||""),true);}
+
+  try{await loadSavedMedia();}
+  catch(error){console.warn("Friends Hub saved media:",error);}
+
+  try{await loadPublicChat();}
+  catch(error){setPublicChatStatus("گفت‌وگوی عمومی بارگذاری نشد: "+(error.message||"خطای شبکه"),true);}
+
+  if(currentUser)connectPublicChatRealtime();
+  if(currentUser)renderMafiaAuthState();
 }
 
 if(document.readyState==="loading"){
