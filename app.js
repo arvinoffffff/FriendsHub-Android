@@ -390,10 +390,13 @@ async function refreshSession(){
   if(mafiaUiReady)renderMafiaAuthState();
   if(currentUser){
     setupCallInbox().catch(error=>console.warn("Friends Hub call inbox is temporarily unavailable.",error));
+    setupPublicGroupCallInbox().catch(error=>{console.warn("Friends Hub group call inbox unavailable.",error);setPublicChatStatus(error.message||"دعوت تماس گروهی آماده نیست.",true);});
     loadPublicChat().catch(error=>setPublicChatStatus("بارگذاری گفت‌وگوی عمومی ناموفق بود: "+(error.message||"خطای شبکه"),true));
     connectPublicChatRealtime();
   }else{
     if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}
+    if(fhGroupInviteChannel){supabaseClient.removeChannel(fhGroupInviteChannel);fhGroupInviteChannel=null;}
+    endPublicGroupCall(false);
     if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}
   }
   return {profileLoadError};
@@ -758,6 +761,8 @@ function setupPublicChat(){
     const chosen=file.files?.[0];file.value="";
     if(chosen)await sendPublicMedia(chosen,chosen.type.startsWith("image/")?"image":chosen.type.startsWith("video/")?"video":null);
   });
+  byId("fhPublicAudioCallBtn")?.addEventListener("click",()=>startPublicGroupCall("audio"));
+  byId("fhPublicVideoCallBtn")?.addEventListener("click",()=>startPublicGroupCall("video"));
   byId("recordAudioBtn")?.addEventListener("click",()=>startPublicRecording("audio"));
   byId("recordVideoBtn")?.addEventListener("click",()=>startPublicRecording("video"));
   byId("stopRecordBtn")?.addEventListener("click",stopPublicRecording);
@@ -1089,6 +1094,194 @@ async function endCall(notify=true){
   if(pairChannel){await supabaseClient.removeChannel(pairChannel).catch(()=>{});pairChannel=null;}
   if(incomingCallBox){incomingCallBox.remove();incomingCallBox=null;}
   const box=byId("fhCallWindow");if(box)box.remove();
+}
+
+
+/* Public group calling: separate WebRTC mesh; does not touch message/media recording handlers. */
+let fhGroupInviteChannel=null;
+let fhGroupRoomChannel=null;
+let fhGroupCall=null;
+let fhGroupInviteOverlay=null;
+
+async function setupPublicGroupCallInbox(){
+  if(!supabaseClient||!currentUser)return;
+  if(fhGroupInviteChannel)return;
+  const channel=supabaseClient.channel("fh-public-group-call-invites",{config:{private:true,broadcast:{self:false}}});
+  channel.on("broadcast",{event:"group-invite"},async({payload})=>{
+    if(!payload||!currentUser||payload.hostId===currentUser.id||fhGroupCall||fhGroupInviteOverlay)return;
+    showPublicGroupCallInvite(payload);
+  });
+  await new Promise((resolve,reject)=>{
+    channel.subscribe(status=>{
+      if(status==="SUBSCRIBED"){fhGroupInviteChannel=channel;resolve();}
+      if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")reject(new Error("دریافت دعوت تماس گروهی ممکن نشد؛ کانال تماس در دسترس نیست."));
+    });
+  });
+}
+function showPublicGroupCallInvite(invite){
+  if(fhGroupInviteOverlay||fhGroupCall)return;
+  const box=document.createElement("section");box.className="fh-group-call-invite";box.dir="rtl";
+  box.innerHTML='<div><p class="section-kicker">FRIENDS HUB · GROUP CALL</p><h3>دعوت به تماس گروهی</h3><p id="fhGroupInviteText"></p><div class="fh-group-call-invite-actions"><button id="fhGroupInviteReject" class="danger" type="button">رد تماس</button><button id="fhGroupInviteAccept" type="button">پیوستن</button></div></div>';
+  box.querySelector("#fhGroupInviteText").textContent=(invite.hostName||"یکی از اعضا")+" یک تماس گروهی "+(invite.mode==="video"?"تصویری":"صوتی")+" شروع کرده است.";
+  document.body.appendChild(box);fhGroupInviteOverlay=box;
+  box.querySelector("#fhGroupInviteReject").onclick=()=>{box.remove();fhGroupInviteOverlay=null;};
+  box.querySelector("#fhGroupInviteAccept").onclick=async()=>{
+    box.remove();fhGroupInviteOverlay=null;
+    try{await joinPublicGroupCall(invite);}
+    catch(error){setStatus(error.message||"پیوستن به تماس گروهی ناموفق بود.",true);await endPublicGroupCall(false);}
+  };
+}
+async function startPublicGroupCall(mode){
+  try{
+    if(!currentUser||!currentProfile)throw new Error("برای تماس گروهی ابتدا وارد حساب شو.");
+    if(fhGroupCall||callSession)throw new Error("ابتدا تماس فعلی را پایان بده.");
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error("دسترسی میکروفون/دوربین در این مرورگر پشتیبانی نمی‌شود.");
+    await setupPublicGroupCallInbox();
+    const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mode==="video"?{facingMode:"user"}:false});
+    const room=(window.crypto?.randomUUID?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2));
+    fhGroupCall={room,mode,host:true,joined:true,localStream,peers:new Map(),pendingCandidates:new Map(),participants:new Map([[currentUser.id,currentProfile.display_name]])};
+    await openPublicGroupCallWindow();
+    await joinPublicGroupRoom();
+    const sent=await fhGroupInviteChannel.send({type:"broadcast",event:"group-invite",payload:{room,mode,hostId:currentUser.id,hostName:currentProfile.display_name,createdAt:Date.now()}});
+    if(sent!=="ok")throw new Error("دعوت تماس گروهی ارسال نشد.");
+    setGroupCallState("تماس ساخته شد؛ منتظر پیوستن اعضا هستیم.");
+  }catch(error){setStatus(error.message||"شروع تماس گروهی ناموفق بود.",true);await endPublicGroupCall(false);}
+}
+async function joinPublicGroupCall(invite){
+  if(!currentUser||!currentProfile)throw new Error("ابتدا وارد حساب شو.");
+  if(fhGroupCall||callSession)throw new Error("یک تماس دیگر در حال اجراست.");
+  const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:invite.mode==="video"?{facingMode:"user"}:false});
+  fhGroupCall={room:invite.room,mode:invite.mode,host:false,joined:true,localStream,peers:new Map(),pendingCandidates:new Map(),participants:new Map([[currentUser.id,currentProfile.display_name]])};
+  await openPublicGroupCallWindow();
+  await joinPublicGroupRoom();
+  await sendPublicGroupSignal({type:"join",from:currentUser.id,name:currentProfile.display_name});
+  setGroupCallState("به تماس پیوستی؛ در حال اتصال به اعضا...");
+}
+async function openPublicGroupCallWindow(){
+  const box=document.createElement("section");box.id="fhPublicGroupCallWindow";box.className="fh-group-call-overlay";box.dir="rtl";
+  box.innerHTML='<div class="fh-group-call-card"><div class="fh-group-call-top"><div><p class="section-kicker">FRIENDS HUB · LIVE ROOM</p><h2 id="fhGroupCallTitle">تماس گروهی</h2></div><strong id="fhGroupCallCount">۱ نفر</strong></div><p id="fhGroupCallState">در حال اتصال...</p><div id="fhGroupCallGrid" class="fh-group-call-grid"></div><div class="fh-group-call-controls"><button id="fhGroupMuteBtn" type="button">بی‌صدا</button><button id="fhGroupCameraBtn" type="button">خاموش‌کردن دوربین</button><button id="fhGroupHangupBtn" class="danger" type="button">پایان تماس</button></div></div>';
+  document.body.appendChild(box);
+  byId("fhGroupCallTitle").textContent=fhGroupCall.mode==="video"?"تماس گروهی تصویری":"تماس گروهی صوتی";
+  byId("fhGroupCameraBtn").hidden=fhGroupCall.mode!=="video";
+  byId("fhGroupMuteBtn").onclick=togglePublicGroupMute;
+  byId("fhGroupCameraBtn").onclick=togglePublicGroupCamera;
+  byId("fhGroupHangupBtn").onclick=()=>endPublicGroupCall(true);
+  addPublicGroupTile(currentUser.id,currentProfile.display_name,fhGroupCall.localStream,true);
+  updatePublicGroupCount();
+}
+function addPublicGroupTile(id,name,stream,isLocal=false){
+  const grid=byId("fhGroupCallGrid");if(!grid)return;
+  const key="fhGroupPeer-"+id.replace(/[^a-zA-Z0-9_-]/g,"");
+  if(byId(key))return;
+  const tile=document.createElement("div");tile.className="fh-group-call-tile";tile.id=key;
+  const label=document.createElement("strong");label.textContent=isLocal?name+" (شما)":name;tile.appendChild(label);
+  if(fhGroupCall.mode==="video"){
+    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=isLocal;video.srcObject=stream;tile.appendChild(video);video.play().catch(()=>{});
+  }else{
+    const audio=document.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.srcObject=stream;tile.appendChild(audio);audio.play().catch(()=>{}); 
+  }
+  grid.appendChild(tile);
+}
+function removePublicGroupTile(id){
+  const key="fhGroupPeer-"+id.replace(/[^a-zA-Z0-9_-]/g,"");byId(key)?.remove();
+}
+function updatePublicGroupCount(){
+  const count=fhGroupCall?1+fhGroupCall.peers.size:0;
+  if(byId("fhGroupCallCount"))byId("fhGroupCallCount").textContent=count+" نفر";
+}
+function setGroupCallState(message){if(byId("fhGroupCallState"))byId("fhGroupCallState").textContent=message;}
+async function joinPublicGroupRoom(){
+  if(fhGroupRoomChannel)await supabaseClient.removeChannel(fhGroupRoomChannel);
+  const channel=supabaseClient.channel("fh-public-group-room:"+fhGroupCall.room,{config:{private:true,broadcast:{self:false}}});
+  channel.on("broadcast",{event:"group-signal"},async({payload})=>{
+    try{await handlePublicGroupSignal(payload);}catch(error){console.error("Group call signal",error);setGroupCallState("خطای تماس: "+(error.message||"ارتباط ناموفق"));}
+  });
+  await new Promise((resolve,reject)=>{
+    channel.subscribe(status=>{
+      if(status==="SUBSCRIBED"){fhGroupRoomChannel=channel;resolve();}
+      if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")reject(new Error("اتصال به اتاق تماس گروهی برقرار نشد؛ تنظیمات Realtime را بررسی کن."));
+    });
+  });
+}
+async function sendPublicGroupSignal(payload){
+  if(!fhGroupRoomChannel||!fhGroupCall)return;
+  const result=await fhGroupRoomChannel.send({type:"broadcast",event:"group-signal",payload:{room:fhGroupCall.room,...payload}});
+  if(result!=="ok")throw new Error("ارسال پیام هماهنگی تماس ناموفق بود.");
+}
+async function createPublicGroupPeer(remoteId,remoteName,initiator){
+  if(!fhGroupCall||fhGroupCall.peers.has(remoteId))return fhGroupCall?.peers.get(remoteId);
+  const iceServers=await getIceServers();
+  const pc=new RTCPeerConnection({iceServers,iceCandidatePoolSize:2});
+  const remoteStream=new MediaStream();
+  const peer={pc,remoteStream,name:remoteName||"عضو گروه",candidates:[]};
+  fhGroupCall.peers.set(remoteId,peer);
+  fhGroupCall.participants.set(remoteId,peer.name);
+  fhGroupCall.localStream.getTracks().forEach(track=>pc.addTrack(track,fhGroupCall.localStream));
+  pc.ontrack=event=>{
+    const stream=event.streams?.[0];
+    if(stream)stream.getTracks().forEach(track=>{if(!remoteStream.getTracks().some(t=>t.id===track.id))remoteStream.addTrack(track);});
+    if(!byId("fhGroupPeer-"+remoteId.replace(/[^a-zA-Z0-9_-]/g,"")))addPublicGroupTile(remoteId,peer.name,remoteStream,false);
+  };
+  pc.onicecandidate=event=>{if(event.candidate)sendPublicGroupSignal({type:"candidate",from:currentUser.id,to:remoteId,candidate:event.candidate.toJSON()}).catch(console.warn);};
+  pc.onconnectionstatechange=()=>{
+    if(pc.connectionState==="connected"){setGroupCallState("تماس گروهی متصل است.");}
+    if(pc.connectionState==="failed"||pc.connectionState==="disconnected")setGroupCallState("ارتباط با "+peer.name+" قطع یا ناموفق شد؛ شبکه و TURN را بررسی کنید.");
+  };
+  if(initiator){
+    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    await sendPublicGroupSignal({type:"offer",from:currentUser.id,to:remoteId,name:currentProfile.display_name,description:pc.localDescription});
+  }
+  updatePublicGroupCount();
+  return peer;
+}
+async function handlePublicGroupSignal(message){
+  if(!fhGroupCall||!message||message.room!==fhGroupCall.room||message.from===currentUser.id)return;
+  if(message.type==="join"){
+    if(!fhGroupCall.peers.has(message.from)){
+      await createPublicGroupPeer(message.from,message.name,true);
+    }
+    return;
+  }
+  if(message.to!==currentUser.id)return;
+  if(message.type==="offer"){
+    const peer=await createPublicGroupPeer(message.from,message.name,false);
+    await peer.pc.setRemoteDescription(new RTCSessionDescription(message.description));
+    for(const candidate of peer.candidates.splice(0)){try{await peer.pc.addIceCandidate(candidate);}catch(e){console.warn(e);}}
+    const answer=await peer.pc.createAnswer();await peer.pc.setLocalDescription(answer);
+    await sendPublicGroupSignal({type:"answer",from:currentUser.id,to:message.from,name:currentProfile.display_name,description:peer.pc.localDescription});
+  }else if(message.type==="answer"){
+    const peer=fhGroupCall.peers.get(message.from);if(!peer)return;
+    await peer.pc.setRemoteDescription(new RTCSessionDescription(message.description));
+    for(const candidate of peer.candidates.splice(0)){try{await peer.pc.addIceCandidate(candidate);}catch(e){console.warn(e);}}
+  }else if(message.type==="candidate"){
+    const peer=fhGroupCall.peers.get(message.from),candidate=new RTCIceCandidate(message.candidate);
+    if(peer?.pc.remoteDescription)await peer.pc.addIceCandidate(candidate);else if(peer)peer.candidates.push(candidate);
+  }else if(message.type==="leave"){
+    const peer=fhGroupCall.peers.get(message.from);
+    if(peer){peer.pc.close();fhGroupCall.peers.delete(message.from);removePublicGroupTile(message.from);updatePublicGroupCount();}
+  }else if(message.type==="end"){
+    setGroupCallState("تماس توسط سازنده پایان یافت.");await endPublicGroupCall(false);
+  }
+}
+function togglePublicGroupMute(){
+  const tracks=fhGroupCall?.localStream?.getAudioTracks()||[];if(!tracks.length)return;
+  const enabled=!tracks[0].enabled;tracks.forEach(track=>track.enabled=enabled);
+  byId("fhGroupMuteBtn").textContent=enabled?"بی‌صدا":"فعال‌کردن صدا";
+}
+function togglePublicGroupCamera(){
+  const tracks=fhGroupCall?.localStream?.getVideoTracks()||[];if(!tracks.length)return;
+  const enabled=!tracks[0].enabled;tracks.forEach(track=>track.enabled=enabled);
+  byId("fhGroupCameraBtn").textContent=enabled?"خاموش‌کردن دوربین":"روشن‌کردن دوربین";
+}
+async function endPublicGroupCall(notify=true){
+  const old=fhGroupCall;if(!old)return;
+  if(notify&&fhGroupRoomChannel){
+    try{await sendPublicGroupSignal({type:old.host?"end":"leave",from:currentUser.id,name:currentProfile?.display_name||"عضو"});}catch(_){}
+  }
+  old.localStream?.getTracks().forEach(track=>track.stop());
+  old.peers.forEach(peer=>peer.pc.close());old.peers.clear();
+  if(fhGroupRoomChannel){await supabaseClient.removeChannel(fhGroupRoomChannel).catch(()=>{});fhGroupRoomChannel=null;}
+  byId("fhPublicGroupCallWindow")?.remove();fhGroupCall=null;
 }
 
 const MEDIA_BUCKET="friends-hub-media";
