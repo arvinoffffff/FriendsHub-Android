@@ -79,7 +79,7 @@
     document.head.appendChild(css);
     }
     if(!splash.isConnected)document.body.appendChild(splash);
-    window.setTimeout(()=>{splash.classList.add("is-leaving");window.setTimeout(()=>{splash.remove();css?.remove();},650);},2600);
+    window.FriendsHubHideStartupSplash=()=>{if(!splash||!splash.isConnected)return;splash.classList.add("is-leaving");window.setTimeout(()=>{splash.remove();css?.remove();},650);};
   };
   // The script is loaded at the end of body, so render the splash immediately.
   // Do not wait for DOMContentLoaded: other startup scripts may delay that event.
