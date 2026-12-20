@@ -24,7 +24,7 @@
 
 <nav class="main-nav">
   <a href="#welcome">خانه</a><a href="#members">اعضا</a><a href="#public-chat">گفت‌وگوی عمومی</a><a href="#gallery">گالری</a>
-  <a href="#music">موسیقی</a><a href="#mafia">🎭 مافیا</a><a href="#about">درباره ما</a>
+  <a href="#music">موسیقی</a><a href="#about">درباره ما</a>
 </nav>
 
 <main>
@@ -53,6 +53,15 @@
 
   <section id="public-chat" class="content-section public-chat-section">
     <div class="section-heading"><div><p class="section-kicker">FRIENDS HUB COMMUNITY</p><h2>💬 گفت‌وگوی عمومی</h2></div><span class="section-note">پیام، عکس، ویدئو و پیام صوتی برای همه اعضا</span></div>
+    <div id="publicChatJoinPanel" class="fh-chat-join-panel" hidden>
+      <h3 id="publicChatJoinTitle">عضویت در گفت‌وگوی عمومی</h3>
+      <p id="publicChatJoinText">برای ورود به گروه، درخواست عضویت بفرست تا مدیر آن را بررسی کند.</p>
+      <button id="publicChatRequestBtn" type="button">درخواست عضویت در گروه</button>
+    </div>
+    <div id="publicChatAdminRequests" class="fh-chat-admin-requests" hidden>
+      <h3>درخواست‌های عضویت</h3>
+      <div id="publicChatRequestsList"></div>
+    </div>
     <div id="publicChatMessages" class="chat-messages public-chat-messages"><p class="chat-notice">برای شرکت در گفت‌وگوی عمومی وارد حساب شو.</p></div>
     <form id="publicChatForm" class="chat-form public-chat-form">
       <input id="publicChatInput" type="text" maxlength="1000" placeholder="پیامت را برای همه بنویس..." autocomplete="off">
@@ -94,49 +103,6 @@
     <ul id="playlist" class="playlist"></ul>
   </section>
 
-  <section id="mafia" class="content-section mafia-section">
-    <div class="section-heading"><div><p class="section-kicker">FRIENDS HUB GAME ROOM</p><h2>🎭 اتاق مافیا</h2></div><span class="section-note">۴ تا ۱۵ بازیکن · گرداننده به انتخاب سازنده اتاق</span></div>
-    <div id="mafiaAuthRequired" class="mafia-notice">برای ساخت یا ورود به اتاق مافیا، ابتدا وارد حساب Friends Hub شو.</div>
-    <div id="mafiaLobbyActions" class="mafia-actions" hidden>
-      <label>ظرفیت اتاق
-        <select id="mafiaCapacity"><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option></select>
-      </label>
-      <button id="mafiaCreateBtn" type="button" class="mafia-primary">ساخت اتاق جدید</button>
-      <span class="mafia-divider">یا</span>
-      <input id="mafiaJoinCode" inputmode="numeric" maxlength="6" placeholder="کد ۶ رقمی اتاق">
-      <button id="mafiaJoinBtn" type="button">ورود به اتاق</button>
-    </div>
-    <p id="mafiaStatus" class="mafia-status" aria-live="polite"></p>
-    <div id="mafiaRoomPanel" class="mafia-room-panel" hidden>
-      <div class="mafia-room-top"><div><span class="section-kicker">ROOM CODE</span><strong id="mafiaRoomCode">------</strong></div><div><span id="mafiaPhaseLabel" class="mafia-phase">لابی</span><small id="mafiaPlayerCount">۰ / ۰ بازیکن</small><small id="mafiaModeratorLabel">گرداننده انتخاب نشده</small></div></div>
-      <div class="mafia-table-scene"><div class="mafia-table-center"><span>FRIENDS</span><b>MAFIA</b><small id="mafiaTableHint">منتظر بازیکنان...</small></div><div id="mafiaSeats" class="mafia-seats"></div></div>
-      <div id="mafiaHostControls" class="mafia-host-controls" hidden>
-        <label>انتخاب گرداننده <select id="mafiaModeratorSelect"></select></label>
-        <button id="mafiaChooseModeratorBtn" type="button">ثبت گرداننده</button>
-        <button id="mafiaStartBtn" type="button" class="mafia-primary">شروع بازی و پخش نقش‌ها</button>
-      </div>
-      <div id="mafiaRoleCard" class="mafia-role-card" hidden><span>نقش محرمانه تو</span><strong id="mafiaRoleName"></strong><small>این کارت فقط برای حساب خودت نمایش داده می‌شود.</small></div>
-      <div id="mafiaModeratorControls" class="mafia-host-controls" hidden>
-        <strong>پنل گرداننده</strong>
-        <button type="button" data-mafia-phase="night">🌙 شب</button>
-        <button type="button" data-mafia-phase="day">☀️ روز</button>
-        <button type="button" data-mafia-phase="voting">🗳️ رأی‌گیری</button>
-        <button type="button" data-mafia-phase="finished">🏁 پایان بازی</button>
-      </div>
-      <div id="mafiaVoicePanel" class="mafia-voice-panel">
-        <div><strong>🎙️ میکروفون و نوبت صحبت</strong><p id="mafiaVoiceStatus">برای فعال‌کردن صدا، اجازه میکروفون بده.</p></div>
-        <button id="mafiaMicBtn" type="button">🎤 فعال‌سازی میکروفون</button>
-        <label id="mafiaTurnWrap" hidden>نوبت صحبت
-          <select id="mafiaTurnSelect"></select>
-          <button id="mafiaSetTurnBtn" type="button">ثبت نوبت</button>
-        </label>
-        <div id="mafiaKickList" class="mafia-kick-list"></div>
-        <div id="mafiaAudioPeers" class="mafia-audio-peers" aria-live="polite"></div>
-      </div>
-      <button id="mafiaLeaveBtn" type="button" class="mafia-leave">بستن نمایش اتاق</button>
-    </div>
-  </section>
-
   <section id="about" class="about-panel">
     <p class="section-kicker">A LITTLE ABOUT US</p><h2>دوستی، موسیقی، خاطره.</h2>
     <p>Friends Hub برای جمع خودمونه؛ فضایی برای کنار هم بودن، حتی وقتی از هم دوریم.</p>
@@ -155,6 +121,7 @@
     <h2 id="profileName"></h2><p id="profileRole" class="profile-role"></p><p id="profileBio" class="profile-bio"></p>
     <div class="profile-status"><span class="status-dot"></span> عضو Friends Hub</div>
     <button id="openChatBtn" class="primary-button" type="button">💬 گفت‌وگو</button>
+    <button id="editOwnProfileBtn" class="secondary-button" type="button" hidden>✎ ویرایش اطلاعات من</button>
     <div id="profileActions" class="profile-actions">
       <button id="voiceCallBtn" type="button">📞 تماس صوتی</button>
       <button id="videoCallBtn" type="button">🎥 تماس تصویری</button>
@@ -180,5 +147,23 @@
 
 <script src="app.js"></script>
 <script src="messenger-shell.js"></script>
+<!-- ویرایش کامل پروفایل کاربر -->
+<div id="editProfileModal" class="modal" aria-hidden="true" hidden>
+ <div class="modal-backdrop" data-close="editProfile"></div>
+ <article class="modal-card edit-profile-card" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
+  <button class="close-button" data-close="editProfile" aria-label="بستن">×</button>
+  <p class="section-kicker">MY ACCOUNT</p><h2 id="editProfileTitle">ویرایش اطلاعات من</h2>
+  <form id="editProfileForm" class="edit-profile-form">
+   <label>تصویر پروفایل<input id="editAvatarFile" type="file" accept="image/*"></label>
+   <label>نام نمایشی<input id="editDisplayName" type="text" maxlength="40" required></label>
+   <label>نام کاربری<input id="editUsername" type="text" maxlength="24" placeholder="مثلاً arvin_"></label>
+   <label>درباره من<textarea id="editBio" maxlength="500" rows="3"></textarea></label>
+   <label>وضعیت فعلی<input id="editStatusText" type="text" maxlength="80" placeholder="الان مشغول چه کاری هستی؟"></label>
+   <label>تاریخ تولد<input id="editBirthday" type="date"></label>
+   <label>شهر<input id="editCity" type="text" maxlength="80"></label>
+   <button id="saveProfileBtn" type="submit">ذخیره تغییرات</button>
+  </form>
+ </article>
+</div>
 </body>
 </html>

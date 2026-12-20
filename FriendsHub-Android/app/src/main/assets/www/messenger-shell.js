@@ -4,7 +4,7 @@ const views={
  home:[".welcome-panel"],
  chats:["#public-chat"],
  members:["#members"],
- games:["#gameCenter","#mafia"],
+ games:["#gameCenter"],
  more:["#gallery","#music","#about"]
 };
 const labels=[["home","⌂","خانه"],["chats","☏","گفت‌وگو"],["members","♙","اعضا"],["games","♟","بازی‌ها"],["more","•••","بیشتر"]];
@@ -56,7 +56,7 @@ function init(){
    else if(action==="calls"){applyView("members");document.querySelector('[data-call]')?.scrollIntoView({behavior:"auto",block:"center"});}
   }
  });
- $("fhDrawerProfile").addEventListener("click",()=>{closeDrawer();const modal=$("profileModal");if(modal){modal.hidden=false;modal.classList.add("show");modal.setAttribute("aria-hidden","false");document.body.classList.add("modal-open");}});
+ $("fhDrawerProfile").addEventListener("click",()=>{closeDrawer();if(typeof openOwnProfileEditor==="function")openOwnProfileEditor();});
  const notificationButton=$("fhNotificationsToggle");
  const notificationEnabled=localStorage.getItem("fh-notifications-enabled")!=="false";
  notificationButton?.classList.toggle("is-off",!notificationEnabled);
