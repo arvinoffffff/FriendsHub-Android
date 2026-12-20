@@ -229,8 +229,8 @@ async function refreshSession(){
   if(currentProfile&&byId("fhName"))byId("fhName").value=currentProfile.display_name;
   renderMembers();
   if(mafiaUiReady)renderMafiaAuthState();
-  if(currentUser){setupCallInbox().catch(error=>setStatus(error.message,true));await loadPublicChat();connectPublicChatRealtime();}
-  else {if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
+  if(currentUser){setupCallInbox().catch(error=>setStatus(error.message,true));const chatApproved=await refreshPublicChatMembership();if(chatApproved)connectPublicChatRealtime();}
+  else {publicChatMembershipStatus=null;renderPublicChatGate(null);if(publicChatMembershipChannel){supabaseClient.removeChannel(publicChatMembershipChannel);publicChatMembershipChannel=null;}if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
 }function renderMembers(){
   const grid=byId("membersGrid");
   if(!grid)return;
@@ -521,8 +521,94 @@ function renderPublicChatMessage(message){
   time.textContent=message.created_at?new Date(message.created_at).toLocaleString("fa-IR"):"";
   item.appendChild(time);box.appendChild(item);box.scrollTop=box.scrollHeight;
 }
+let publicChatMembershipStatus=null;
+let publicChatMembershipChannel=null;
+const PUBLIC_CHAT_ADMIN_ID="c0e7c4ab-d22f-4c91-a5cc-d9b9b0744882";
+function isPublicChatAdmin(){return currentUser?.id===PUBLIC_CHAT_ADMIN_ID;}
+function setPublicChatComposerEnabled(enabled){
+  ["publicChatInput","publicChatForm","publicChatFile","recordAudioBtn","recordVideoBtn"].forEach(id=>{const el=byId(id);if(el)el.disabled=!enabled;});
+  byId("publicChatForm")?.classList.toggle("fh-chat-locked",!enabled);
+  const submit=byId("publicChatForm")?.querySelector('button[type="submit"]');if(submit)submit.disabled=!enabled;
+  document.querySelectorAll(".public-chat-tools .chat-file-button").forEach(el=>el.classList.toggle("fh-chat-disabled",!enabled));
+}
+function renderPublicChatGate(status){
+  const panel=byId("publicChatJoinPanel"),title=byId("publicChatJoinTitle"),desc=byId("publicChatJoinText"),btn=byId("publicChatRequestBtn");
+  const admin=isPublicChatAdmin(),approved=admin||status==="approved";
+  if(panel)panel.hidden=approved;
+  setPublicChatComposerEnabled(approved);
+  const box=byId("publicChatMessages");
+  if(!approved&&box)box.innerHTML='<p class="chat-notice">برای دیدن پیام‌های گروه، ابتدا عضویتت تأیید شود.</p>';
+  if(!approved){
+    if(status==="pending"){if(title)title.textContent="درخواستت در انتظار تأیید است";if(desc)desc.textContent="درخواست عضویت ارسال شده؛ بعد از بررسی مدیر، دسترسی گروه فعال می‌شود.";if(btn){btn.hidden=true;}}
+    else if(status==="rejected"){if(title)title.textContent="درخواست عضویت تأیید نشد";if(desc)desc.textContent="می‌توانی درخواست تازه‌ای برای مدیر گروه بفرستی.";if(btn){btn.hidden=false;btn.textContent="ارسال دوباره درخواست";}}
+    else{if(title)title.textContent="عضویت در گفت‌وگوی عمومی";if(desc)desc.textContent="برای ورود به گروه، درخواست عضویت بفرست تا مدیر آن را بررسی کند.";if(btn){btn.hidden=false;btn.textContent="درخواست عضویت در گروه";}}
+  }
+  return approved;
+}
+async function requestPublicChatMembership(){
+  if(!currentUser||!currentProfile){setPublicChatStatus("ابتدا وارد حساب Friends Hub شو.",true);return;}
+  const btn=byId("publicChatRequestBtn");if(btn)btn.disabled=true;
+  try{
+    if(publicChatMembershipStatus==="rejected"){
+      const {error}=await supabaseClient.from("public_chat_members").update({status:"pending",requested_at:new Date().toISOString(),reviewed_at:null,reviewed_by:null}).eq("user_id",currentUser.id).eq("status","rejected");
+      if(error)throw error;
+    }else{
+      const {error}=await supabaseClient.from("public_chat_members").insert({user_id:currentUser.id,status:"pending"});
+      if(error&&error.code!=="23505")throw error;
+    }
+    await refreshPublicChatMembership();
+    setPublicChatStatus("درخواست عضویت برای مدیر ارسال شد.");
+  }catch(error){setPublicChatStatus("ارسال درخواست انجام نشد: "+error.message,true);}
+  finally{if(btn)btn.disabled=false;}
+}
+async function loadPublicChatAdminRequests(){
+  const panel=byId("publicChatAdminRequests"),list=byId("publicChatRequestsList");
+  if(!panel||!list)return;
+  if(!isPublicChatAdmin()){panel.hidden=true;return;}
+  panel.hidden=false;
+  const {data,error}=await supabaseClient.from("public_chat_members").select("user_id,status,requested_at").eq("status","pending").order("requested_at",{ascending:true});
+  if(error){list.textContent="بارگذاری درخواست‌ها ناموفق بود: "+error.message;return;}
+  list.innerHTML="";
+  if(!data?.length){list.innerHTML='<p class="fh-chat-empty">درخواست تازه‌ای وجود ندارد.</p>';return;}
+  const ids=data.map(row=>row.user_id);
+  const {data:profiles}=await supabaseClient.from("profiles").select("id,display_name").in("id",ids);
+  const names=new Map((profiles||[]).map(p=>[p.id,p.display_name]));
+  data.forEach(row=>{
+    const item=document.createElement("div");item.className="fh-chat-request-row";
+    const info=document.createElement("span");info.textContent=(names.get(row.user_id)||"عضو ناشناس")+" · "+new Date(row.requested_at).toLocaleString("fa-IR");
+    const actions=document.createElement("div");actions.className="fh-chat-request-actions";
+    [["تأیید","approved"],["رد","rejected"]].forEach(([label,status])=>{
+      const button=document.createElement("button");button.type="button";button.textContent=label;button.addEventListener("click",()=>reviewPublicChatRequest(row.user_id,status,button));actions.appendChild(button);
+    });
+    item.append(info,actions);list.appendChild(item);
+  });
+}
+async function reviewPublicChatRequest(userId,status,button){
+  if(!isPublicChatAdmin())return;
+  button.disabled=true;
+  const {error}=await supabaseClient.from("public_chat_members").update({status,reviewed_at:new Date().toISOString(),reviewed_by:currentUser.id}).eq("user_id",userId).eq("status","pending");
+  if(error){button.disabled=false;setPublicChatStatus("ثبت تصمیم انجام نشد: "+error.message,true);return;}
+  await loadPublicChatAdminRequests();
+  setPublicChatStatus(status==="approved"?"عضو به گفت‌وگوی عمومی اضافه شد.":"درخواست عضویت رد شد.");
+}
+async function refreshPublicChatMembership(){
+  if(!currentUser){publicChatMembershipStatus=null;renderPublicChatGate(null);return false;}
+  if(!publicChatMembershipChannel){
+    publicChatMembershipChannel=supabaseClient.channel("fh-public-chat-membership-"+currentUser.id)
+      .on("postgres_changes",{event:"*",schema:"public",table:"public_chat_members",...(isPublicChatAdmin()?{}:{filter:"user_id=eq."+currentUser.id})},async()=>{await refreshPublicChatMembership();})
+      .subscribe();
+  }
+  if(isPublicChatAdmin()){publicChatMembershipStatus="approved";renderPublicChatGate("approved");await loadPublicChatAdminRequests();await loadPublicChat();return true;}
+  const {data,error}=await supabaseClient.from("public_chat_members").select("status").eq("user_id",currentUser.id).maybeSingle();
+  if(error){setPublicChatStatus("وضعیت عضویت بررسی نشد: "+error.message,true);publicChatMembershipStatus=null;renderPublicChatGate(null);return false;}
+  publicChatMembershipStatus=data?.status||null;
+  const approved=renderPublicChatGate(publicChatMembershipStatus);
+  if(approved){await loadPublicChat();}
+  else{if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
+  return approved;
+}
 async function loadPublicChat(){
-  if(!supabaseClient)return;
+  if(!supabaseClient||(!isPublicChatAdmin()&&publicChatMembershipStatus!=="approved"))return;
   const box=byId("publicChatMessages");if(!box)return;
   const {data,error}=await supabaseClient.from("public_messages")
     .select("*").order("created_at",{ascending:true}).limit(120);
@@ -532,6 +618,7 @@ async function loadPublicChat(){
   data.forEach(renderPublicChatMessage);
 }
 function setupPublicChat(){
+  byId("publicChatRequestBtn")?.addEventListener("click",requestPublicChatMembership);
   const form=byId("publicChatForm");
   if(form)form.addEventListener("submit",sendPublicText);
   const file=byId("publicChatFile");
@@ -545,6 +632,7 @@ function setupPublicChat(){
 }
 async function requirePublicChatLogin(){
   if(!currentUser||!currentProfile)throw new Error("برای ارسال پیام، ابتدا وارد حساب Friends Hub شو.");
+  if(!isPublicChatAdmin()&&publicChatMembershipStatus!=="approved")throw new Error("برای ارسال پیام باید درخواست عضویتت در گفت‌وگوی عمومی تأیید شود.");
 }
 async function insertPublicMessage({content="",media_url=null,media_type=null,file_path=null}){
   const {data,error}=await supabaseClient.from("public_messages").insert({
