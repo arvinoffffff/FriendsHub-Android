@@ -77,6 +77,14 @@ async function logout(){
   }
 }
 
+let lastSeenWriteAt=0;
+function touchLastSeen(){
+ if(!currentUser||!supabaseClient||document.hidden)return;
+ const now=Date.now();if(now-lastSeenWriteAt<60000)return;lastSeenWriteAt=now;
+ supabaseClient.from("profiles").update({last_seen_at:new Date(now).toISOString()}).eq("id",currentUser.id).then(({error})=>{if(error)console.warn("last_seen update failed",error.message);});
+}
+window.addEventListener("focus",touchLastSeen);
+document.addEventListener("visibilitychange",touchLastSeen);
 async function refreshSession(){
   const {data}=await supabaseClient.auth.getSession();
   currentUser=data.session?.user||null;
@@ -91,7 +99,7 @@ async function refreshSession(){
     }
     currentProfile=profile;
     // Update presence timestamp on login/resume; this is a lightweight fallback for last-seen display.
-    supabaseClient.from('profiles').update({last_seen_at:new Date().toISOString()}).eq('id',currentUser.id).then(({error})=>{if(error)console.warn('last_seen update failed',error.message);});
+    touchLastSeen();
     setupCallInbox().catch(error=>setStatus(error.message,true));
   }else{
     currentProfile=null;
