@@ -94,10 +94,11 @@ async function refreshSession(){
   }
 
   byId("fhLogout").hidden=!currentUser;
+  if(byId("fhAuthPanel"))byId("fhAuthPanel").hidden=!!currentUser;
   updateMemberAdminControls();
   if(currentProfile)renderOwnProfile();
   if(currentUser){await loadMemberRoster();setupCallInbox().catch(error=>setStatus(error.message,true));await loadPublicChat();connectPublicChatRealtime();}
-  else {if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
+  else {members.splice(0,members.length);renderMembers();if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
 }function renderMembers(){
   const grid=byId("membersGrid");
   if(!grid)return;
