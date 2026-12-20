@@ -35,10 +35,9 @@ function escapeHTML(value){
 
 function setStatus(message,isError=false){
   const el=byId("fhStatus");
-  if(el){
-    el.textContent=message;
-    el.style.color=isError?"#ff8c8c":"#b9d8c2";
-  }
+  if(el){el.textContent=message;el.style.color=isError?"#ff8c8c":"#b9d8c2";}
+  const toast=byId("fhToast");
+  if(toast){toast.textContent=message;toast.classList.toggle("error",!!isError);toast.classList.add("show");window.clearTimeout(window.__fhToastTimer);window.__fhToastTimer=window.setTimeout(()=>toast.classList.remove("show"),3200);}
 }
 
 function loadScript(src){
@@ -81,22 +80,29 @@ async function logout(){
 async function refreshSession(){
   const {data}=await supabaseClient.auth.getSession();
   currentUser=data.session?.user||null;
-
   if(currentUser){
     let {data:profile,error:profileError}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city').eq('id',currentUser.id).maybeSingle();
     if(profileError)throw profileError;
-    if(!profile){const suffix=(currentUser.phone||'').replace(/[^0-9]/g,'').slice(-4);const {data:created,error}=await supabaseClient.from('profiles').insert({id:currentUser.id,display_name:suffix?'کاربر '+suffix:'کاربر جدید'}).select('id,display_name,username,bio,status_text,avatar_url,birthday,city').single();if(error)throw error;profile=created;}
+    if(!profile){
+      const suffix=(currentUser.phone||'').replace(/[^0-9]/g,'').slice(-4);
+      const {data:created,error}=await supabaseClient.from('profiles').insert({id:currentUser.id,display_name:suffix?'کاربر '+suffix:'کاربر جدید'}).select('id,display_name,username,bio,status_text,avatar_url,birthday,city').single();
+      if(error)throw error;
+      profile=created;
+    }
     currentProfile=profile;
+    setupCallInbox().catch(error=>setStatus(error.message,true));
   }else{
     currentProfile=null;
+    if(inboxChannel){await supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}
+    if(publicChatChannel){await supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}
+    if(publicChatMembershipChannel){await supabaseClient.removeChannel(publicChatMembershipChannel);publicChatMembershipChannel=null;}
+    publicChatMembershipStatus=null;
   }
-
-  byId("fhLogout").hidden=!currentUser;
-  if(byId("fhAuthPanel"))byId("fhAuthPanel").hidden=!!currentUser;
+  if(byId("fhLogout"))byId("fhLogout").hidden=!currentUser;
   if(currentProfile)renderOwnProfile();
-  if(currentUser){await loadMemberRoster();setupCallInbox().catch(error=>setStatus(error.message,true));const chatApproved=await refreshPublicChatMembership();if(chatApproved)connectPublicChatRealtime();}
-  else {publicChatMembershipStatus=null;renderPublicChatGate(null);if(publicChatMembershipChannel){supabaseClient.removeChannel(publicChatMembershipChannel);publicChatMembershipChannel=null;}members.splice(0,members.length);renderMembers();if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
-}function renderMembers(){
+  window.dispatchEvent(new CustomEvent("fh:session-changed",{detail:{userId:currentUser?.id||null}}));
+}
+function renderMembers(){
   const grid=byId("membersGrid");
   if(!grid)return;
 
@@ -1000,10 +1006,6 @@ function setupMusic(){
 async function init(){
   // اجزای اصلی سایت، مخصوصاً کارت اعضا، نباید به اتصال سوپابیس وابسته باشند.
   createAuthPanel();
-  renderMembers();
-  setupGallery();
-  setupMusic();
-  setupPublicChat();
 
   // بستن پنجره‌ها
   document.querySelectorAll("[data-close]").forEach(button=>{
@@ -1031,7 +1033,6 @@ async function init(){
     await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
     supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
     await refreshSession();
-    await loadSavedMedia();
   }catch(error){
     setStatus("بخش ورود و گفت‌وگو فعلاً به سرور وصل نشد؛ نمایش اعضا همچنان فعال است. "+error.message,true);
   }
