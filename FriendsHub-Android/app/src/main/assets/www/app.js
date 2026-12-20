@@ -97,8 +97,8 @@ async function refreshSession(){
   if(byId("fhAuthPanel"))byId("fhAuthPanel").hidden=!!currentUser;
   updateMemberAdminControls();
   if(currentProfile)renderOwnProfile();
-  if(currentUser){await loadMemberRoster();setupCallInbox().catch(error=>setStatus(error.message,true));await loadPublicChat();connectPublicChatRealtime();}
-  else {members.splice(0,members.length);renderMembers();if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
+  if(currentUser){await loadMemberRoster();setupCallInbox().catch(error=>setStatus(error.message,true));const chatApproved=await refreshPublicChatMembership();if(chatApproved)connectPublicChatRealtime();}
+  else {publicChatMembershipStatus=null;renderPublicChatGate(null);if(publicChatMembershipChannel){supabaseClient.removeChannel(publicChatMembershipChannel);publicChatMembershipChannel=null;}members.splice(0,members.length);renderMembers();if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
 }function renderMembers(){
   const grid=byId("membersGrid");
   if(!grid)return;
@@ -467,6 +467,7 @@ async function loadPublicChat(){
   data.forEach(renderPublicChatMessage);
 }
 function setupPublicChat(){
+  byId('publicChatRequestBtn')?.addEventListener('click',requestPublicChatMembership);
   const form=byId("publicChatForm");
   if(form)form.addEventListener("submit",sendPublicText);
   const file=byId("publicChatFile");
@@ -478,9 +479,7 @@ function setupPublicChat(){
   byId("recordVideoBtn")?.addEventListener("click",()=>startPublicRecording("video"));
   byId("stopRecordBtn")?.addEventListener("click",stopPublicRecording);
 }
-async function requirePublicChatLogin(){
-  if(!currentUser||!currentProfile)throw new Error("برای ارسال پیام، ابتدا وارد حساب Friends Hub شو.");
-}
+async function requirePublicChatLogin(){if(!currentUser||!currentProfile)throw new Error('برای ارسال پیام، ابتدا وارد حساب Friends Hub شو.');if(!isPublicChatAdmin()&&publicChatMembershipStatus!=='approved')throw new Error('برای ارسال پیام باید درخواست عضویتت در گفت‌وگوی عمومی تأیید شود.');}
 async function insertPublicMessage({content="",media_url=null,media_type=null,file_path=null}){
   const {data,error}=await supabaseClient.from("public_messages").insert({
     sender_id:currentUser.id,sender_name:currentProfile.display_name,
@@ -555,7 +554,7 @@ function stopPublicRecording(){
   if(publicRecorder&&publicRecorder.state!=="inactive"){publicRecorder.stop();setPublicChatStatus("در حال آماده‌سازی و ارسال ضبط...");}
 }
 function connectPublicChatRealtime(){
-  if(!supabaseClient||!currentUser)return;
+  if(!supabaseClient||!currentUser||(!isPublicChatAdmin()&&publicChatMembershipStatus!=="approved"))return;
   if(publicChatChannel)return;
   publicChatChannel=supabaseClient.channel("fh-public-chat")
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"public_messages"},payload=>renderPublicChatMessage(payload.new))
