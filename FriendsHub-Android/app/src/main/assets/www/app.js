@@ -58,141 +58,15 @@ function loadScript(src){
   });
 }
 
-function renderMemberOptions(){
-  const select=byId("fhName");
-  if(!select)return;
-  const selected=select.value;
-  select.innerHTML='<option value="">انتخاب نام از فهرست اعضا</option>'+members.map(member=>
-    `<option value="${escapeHTML(member.name)}">${escapeHTML(member.name)}</option>`
-  ).join("");
-  if(members.some(member=>member.name===selected))select.value=selected;
-}
-
-async function loadMemberRoster(){
-  const {data,error}=await supabaseClient
-    .from("members")
-    .select("name,role,bio,seed,avatar_url,created_at")
-    .order("created_at",{ascending:true});
-  if(error)throw error;
-  if(!Array.isArray(data))return;
-  members.splice(0,members.length,...data.map(row=>({
-    name:row.name,
-    role:row.role||"عضو گروه",
-    bio:row.bio||"یکی از اعضای Friends Hub",
-    seed:row.seed||row.name,
-    avatar_url:row.avatar_url||null
-  })));
-  renderMemberOptions();
-  renderMembers();
-}
-
-function updateMemberAdminControls(){
-  const button=byId("fhAddMemberBtn");
-  if(button)button.hidden=currentUser?.id!=="c0e7c4ab-d22f-4c91-a5cc-d9b9b0744882";
-}
-
-async function addMemberToServer(){
-  if(currentUser?.id!=="c0e7c4ab-d22f-4c91-a5cc-d9b9b0744882"){
-    setStatus("فقط مدیر اصلی می‌تواند عضو جدید اضافه کند.",true);
-    return;
-  }
-  const entered=prompt("نام عضو جدید را وارد کن:");
-  if(entered===null)return;
-  const name=entered.normalize("NFKC").replace(/\s+/g," ").trim();
-  if(name.length<2||name.length>40){setStatus("نام باید بین ۲ تا ۴۰ نویسه باشد.",true);return;}
-  if(members.some(member=>member.name.toLocaleLowerCase()===name.toLocaleLowerCase())){
-    setStatus("این نام از قبل در فهرست اعضا وجود دارد.",true);return;
-  }
-  const button=byId("fhAddMemberBtn");
-  if(button)button.disabled=true;
-  setStatus("در حال افزودن عضو به سرور...");
-  try{
-    const {data,error}=await supabaseClient.from("members").insert({
-      name,role:"عضو گروه",bio:"یکی از اعضای Friends Hub",seed:name,created_by:currentUser.id
-    }).select("name,role,bio,seed,avatar_url,created_at").single();
-    if(error)throw error;
-    members.push({name:data.name,role:data.role||"عضو گروه",bio:data.bio||"یکی از اعضای Friends Hub",seed:data.seed||data.name,avatar_url:data.avatar_url||null});
-    renderMemberOptions();
-    renderMembers();
-    setStatus(`عضو «${data.name}» با موفقیت در سرور ثبت شد.`);
-  }catch(error){
-    setStatus(error.message||"افزودن عضو انجام نشد.",true);
-  }finally{
-    if(button)button.disabled=false;
-  }
-}
-
-function createAuthPanel(){
-  if(byId("fhAuthPanel"))return;
-  const panel=document.createElement("section");
-  panel.id="fhAuthPanel";
-  panel.dir="rtl";
-  panel.style.cssText="max-width:760px;margin:18px auto;padding:18px;border:1px solid rgba(212,175,55,.45);border-radius:16px;background:#101b32;color:#fff;font-family:inherit;box-sizing:border-box";
-
-  panel.innerHTML=`
-    <h3 style="color:#e5c76b">ورود اعضای Friends Hub</h3>
-    <label for="fhName" style="display:block;margin:10px 4px 5px">نام نمایشی</label>
-    <select id="fhName" style="padding:12px;margin:4px;min-width:220px;max-width:100%">
-      <option value="">در حال دریافت فهرست اعضا...</option>
-    </select>
-    <input id="fhPassword" type="password" minlength="6" maxlength="72" placeholder="رمز عبور" autocomplete="current-password" style="padding:12px;margin:4px">
-    <br>
-    <button id="fhLogin" type="button">ورود</button>
-    <button id="fhLogout" type="button" hidden>خروج</button>
-    <p id="fhStatus" aria-live="polite"></p>
-  `;
-
-  const main=document.querySelector("main")||document.body;
-  main.prepend(panel);
-
-  panel.querySelectorAll("button").forEach(button=>{
-    button.style.cssText="padding:10px 18px;margin:4px;border:0;border-radius:9px;background:#d6b85c;color:#152039;font-weight:bold";
-  });
-  renderMemberOptions();
-  byId("fhLogin").addEventListener("click",login);
-  byId("fhPassword").addEventListener("keydown",event=>{if(event.key==="Enter")login();});
-  byId("fhLogout").addEventListener("click",logout);
-}
-
-function getAuthFields(){
-  return {
-    name:byId("fhName").value,
-    password:byId("fhPassword").value
-  };
-}
-
-function validateCredentials({name,password}){
-  if(!name||!members.some(member=>member.name===name))throw new Error("نام نمایشی را از فهرست اعضا انتخاب کن.");
-  if(!password||password.length<6)throw new Error("رمز عبور باید حداقل ۶ نویسه باشد.");
-}
-
-async function login(){
-  try{
-    const fields=getAuthFields();
-    validateCredentials(fields);
-    setStatus("در حال ورود...");
-
-    const response=await fetch(`${SUPABASE_URL}/functions/v1/member-auth`,{
-      method:"POST",
-      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},
-      body:JSON.stringify({action:"login",name:fields.name,password:fields.password})
-    });
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(result.error||"ورود انجام نشد؛ دوباره تلاش کن.");
-    if(!result.access_token||!result.refresh_token)throw new Error("پاسخ ورود از سرور کامل نبود.");
-
-    const {error}=await supabaseClient.auth.setSession({
-      access_token:result.access_token,
-      refresh_token:result.refresh_token
-    });
-    if(error)throw error;
-    await refreshSession();
-    setStatus("با موفقیت وارد شدی.");
-  }catch(error){
-    setStatus(error.message||"ورود انجام نشد.",true);
-  }
-}
-
+function renderMemberOptions(){}
+async function loadMemberRoster(){const {data,error}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city').order('display_name',{ascending:true}).limit(300);if(error)throw error;members.splice(0,members.length,...(data||[]).map(row=>({name:row.display_name,role:row.status_text||'عضو Friends Hub',bio:row.bio||'به Friends Hub خوش آمدی.',seed:row.username||row.display_name,avatar_url:row.avatar_url||null,profileId:row.id,username:row.username||'',birthday:row.birthday||'',city:row.city||''})));renderMembers();}
+function updateMemberAdminControls(){const button=byId('fhAddMemberBtn');if(button)button.hidden=currentUser?.id!=='c0e7c4ab-d22f-4c91-a5cc-d9b9b0744882';}
+async function addMemberToServer(){setStatus('در نسخه پیام‌رسان، هر کاربر با شماره خودش عضو می‌شود.');}
+let otpSentPhone='';
+function createAuthPanel(){if(byId('fhAuthPanel'))return;const panel=document.createElement('section');panel.id='fhAuthPanel';panel.dir='rtl';panel.innerHTML=['<div class="fh-auth-mark">FH</div>','<h2>به Friends Hub خوش آمدی</h2>','<p>برای ورود، شماره موبایلت را همراه کد کشور وارد کن.</p>','<label for="fhPhone">شماره موبایل</label>','<input id="fhPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+989121234567" maxlength="18">','<button id="fhSendCode" type="button">ارسال کد تأیید پیامکی</button>','<div id="fhOtpStep" hidden><label for="fhOtp">کد شش‌رقمی پیامک‌شده</label><input id="fhOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><button id="fhVerifyCode" type="button">تأیید و ورود</button><button id="fhResendCode" type="button" class="fh-auth-secondary">ارسال دوباره کد</button></div>','<button id="fhLogout" type="button" hidden>خروج از حساب</button>','<p id="fhStatus" aria-live="polite"></p>'].join('');(document.querySelector('main')||document.body).prepend(panel);byId('fhSendCode').addEventListener('click',sendPhoneCode);byId('fhVerifyCode').addEventListener('click',verifyPhoneCode);byId('fhResendCode').addEventListener('click',sendPhoneCode);byId('fhOtp').addEventListener('keydown',e=>{if(e.key==='Enter')verifyPhoneCode();});byId('fhPhone').addEventListener('keydown',e=>{if(e.key==='Enter')sendPhoneCode();});byId('fhLogout').addEventListener('click',logout);}
+function normalizedPhone(){const phone=byId('fhPhone')?.value.trim().replace(/[\\s()-]/g,'')||'';if(!/^\\+[1-9]\\d{7,14}$/.test(phone))throw new Error('شماره را همراه کد کشور وارد کن؛ نمونه: +989121234567');return phone;}
+async function sendPhoneCode(){try{if(!supabaseClient)throw new Error('اتصال به سرویس ورود برقرار نیست.');const phone=normalizedPhone();byId('fhSendCode').disabled=true;setStatus('در حال ارسال کد پیامکی...');const {error}=await supabaseClient.auth.signInWithOtp({phone,options:{shouldCreateUser:true}});if(error)throw error;otpSentPhone=phone;byId('fhOtpStep').hidden=false;setStatus('کد تأیید ارسال شد. پیامک را بررسی کن.');byId('fhOtp')?.focus();}catch(error){setStatus(error.message||'ارسال پیامک انجام نشد.',true);}finally{if(byId('fhSendCode'))byId('fhSendCode').disabled=false;}}
+async function verifyPhoneCode(){try{if(!supabaseClient||!otpSentPhone)throw new Error('ابتدا کد پیامکی را درخواست کن.');const token=byId('fhOtp').value.trim();if(!/^\\d{6}$/.test(token))throw new Error('کد تأیید باید شش رقم باشد.');byId('fhVerifyCode').disabled=true;setStatus('در حال تأیید شماره...');const {data,error}=await supabaseClient.auth.verifyOtp({phone:otpSentPhone,token,type:'sms'});if(error)throw error;if(!data.session)throw new Error('ورود تأیید شد اما نشست کاربری ساخته نشد.');await refreshSession();setStatus('ورود با موفقیت انجام شد.');}catch(error){setStatus(error.message||'کد تأیید معتبر نیست.',true);}finally{if(byId('fhVerifyCode'))byId('fhVerifyCode').disabled=false;}}
 async function logout(){
   const {error}=await supabaseClient.auth.signOut();
   if(error)setStatus(error.message,true);
