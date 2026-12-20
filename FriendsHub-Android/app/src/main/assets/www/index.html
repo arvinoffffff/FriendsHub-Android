@@ -117,7 +117,7 @@
     <button class="close-button" data-close="profile" aria-label="بستن">×</button>
     <div id="profileAvatar" class="profile-avatar"></div>
     <p class="section-kicker">MEMBER PROFILE</p>
-    <h2 id="profileName"></h2><p id="profileRole" class="profile-role"></p><p id="profileBio" class="profile-bio"></p>
+    <h2 id="profileName"></h2><p id="profileRole" class="profile-role"></p><p id="profileBio" class="profile-bio"></p><p id="profilePhone" class="profile-bio"></p>
     <div class="profile-status"><span class="status-dot"></span> عضو Friends Hub</div>
     <button id="openChatBtn" class="primary-button" type="button">💬 گفت‌وگو</button>
     <button id="editOwnProfileBtn" class="secondary-button" type="button" hidden>✎ ویرایش اطلاعات من</button>
@@ -153,7 +153,7 @@
   <form id="editProfileForm" class="edit-profile-form">
    <label>تصویر پروفایل<input id="editAvatarFile" type="file" accept="image/*"></label>
    <label>نام نمایشی<input id="editDisplayName" type="text" maxlength="40" required></label>
-   <label>نام کاربری<input id="editUsername" type="text" maxlength="24" placeholder="مثلاً arvin_"></label>
+   <label>نام کاربری اختصاصی<input id="editUsername" type="text" maxlength="24" readonly></label><label>شماره تلفن (اختیاری و نمایشی)<input id="editPhoneDisplay" type="tel" inputmode="tel" maxlength="32" placeholder="شماره تلفن"></label>
    <label>درباره من<textarea id="editBio" maxlength="500" rows="3"></textarea></label>
    <label>وضعیت فعلی<input id="editStatusText" type="text" maxlength="80" placeholder="الان مشغول چه کاری هستی؟"></label>
    <label>تاریخ تولد<input id="editBirthday" type="date"></label>
