@@ -52,3 +52,15 @@ body.fh-drawer-open{overflow:hidden}
 body[data-fh-view]:not([data-fh-view="games"]) #gameCenter{display:none!important}
 @media(min-width:760px){body{padding-left:0;padding-right:0}.fh-shell-view{padding-top:18px}.fh-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100% - 24px));border:1px solid var(--fh-line);border-bottom:0;border-radius:18px 18px 0 0}.fh-shell-view .members-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.fh-chat-join-panel,.fh-chat-admin-requests{margin:12px 0;padding:16px;border:1px solid var(--fh-line);border-radius:16px;background:var(--fh-panel)}
+.fh-chat-join-panel h3,.fh-chat-admin-requests h3{margin:0 0 8px;color:var(--fh-accent);font-size:16px}
+.fh-chat-join-panel p,.fh-chat-empty{margin:0 0 12px;color:var(--fh-muted);font-size:13px;line-height:1.8}
+.fh-chat-join-panel button,.fh-chat-request-actions button{border:1px solid rgba(217,189,120,.35);border-radius:11px;padding:10px 15px;background:#26344a;color:var(--fh-text);font:inherit;cursor:pointer}
+.fh-chat-join-panel button:disabled,.fh-chat-request-actions button:disabled{opacity:.55}
+.fh-chat-request-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--fh-line);font-size:13px;color:var(--fh-text)}
+.fh-chat-request-actions{display:flex;gap:7px;flex-shrink:0}
+.fh-chat-request-actions button{padding:7px 10px;font-size:12px}
+.fh-chat-locked{opacity:.5}
+.fh-chat-disabled{pointer-events:none;opacity:.5}
+@media(max-width:420px){.fh-chat-request-row{align-items:flex-start;flex-direction:column}.fh-chat-request-actions{width:100%}}
