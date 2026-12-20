@@ -22,7 +22,7 @@ function init(){
  ].join("");
  document.body.appendChild(root);
  const auth=$("fhAuthPanel");if(auth)$("fhAuthMount").appendChild(auth);
- ["profileModal","chatModal","editProfileModal"].forEach(id=>{const modal=$(id);if(modal)document.body.appendChild(modal);});
+ document.querySelectorAll("body > main .modal").forEach(modal=>document.body.appendChild(modal));
  const oldMain=document.querySelector("body > main");if(oldMain)oldMain.classList.add("fh-legacy-hidden");
  const oldHero=document.querySelector("body > header.hero");if(oldHero)oldHero.classList.add("fh-legacy-hidden");
  const oldNav=document.querySelector("body > nav.main-nav");if(oldNav)oldNav.classList.add("fh-legacy-hidden");
