@@ -1,77 +1,55 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
-const views={
- home:[".welcome-panel"],
- chats:["#public-chat"],
- members:["#members"],
- games:["#gameCenter"],
- more:["#gallery","#music","#about"]
-};
-const labels=[["home","⌂","خانه"],["chats","☏","گفت‌وگو"],["members","♙","اعضا"],["games","♟","بازی‌ها"],["more","•••","بیشتر"]];
-let active="home";
-function applyView(name){
- if(!views[name])return;
- active=name;
- document.body.dataset.fhView=name;
- document.querySelectorAll(".fh-nav-btn").forEach(b=>b.setAttribute("aria-current",b.dataset.view===name?"page":"false"));
- const selectors=Object.values(views).flat();
- selectors.forEach(sel=>document.querySelectorAll(sel).forEach(el=>el.classList.add("fh-view-hidden")));
- (views[name]||[]).forEach(sel=>document.querySelectorAll(sel).forEach(el=>el.classList.remove("fh-view-hidden")));
- const auth=$("fhAuthPanel");if(auth)auth.classList.remove("fh-view-hidden");
- const footer=document.querySelector("footer");if(footer)footer.classList.toggle("fh-view-hidden",name!=="more");
- window.scrollTo(0,0);
- closeDrawer();
-}
-function closeDrawer(){
- $("fhDrawer")?.classList.remove("open");
- $("fhDrawerBackdrop")?.classList.add("fh-view-hidden");
- document.body.classList.remove("fh-drawer-open");
-}
-function openDrawer(){
- $("fhDrawer")?.classList.add("open");
- $("fhDrawerBackdrop")?.classList.remove("fh-view-hidden");
- document.body.classList.add("fh-drawer-open");
-}
 function init(){
- if($("fhTopbar"))return;
- document.querySelector("main")?.classList.add("fh-shell-view");
- const top=document.createElement("header");top.id="fhTopbar";top.className="fh-topbar";
- top.innerHTML='<button class="fh-icon-btn" id="fhMenuBtn" aria-label="باز کردن منو">☰</button><div class="fh-brand"><span class="fh-brand-mark">FH</span><span>FRIENDS HUB</span></div><button class="fh-icon-btn" id="fhQuickHome" aria-label="رفتن به خانه">⌂</button>';
- document.body.append(top);
- const nav=document.createElement("nav");nav.className="fh-bottom-nav";nav.setAttribute("aria-label","منوی اصلی");
- nav.innerHTML=labels.map(([key,icon,label])=>'<button class="fh-nav-btn" data-view="'+key+'" type="button" aria-current="false"><span class="fh-nav-icon">'+icon+'</span><span>'+label+'</span></button>').join("");
- document.body.append(nav);
- const backdrop=document.createElement("div");backdrop.id="fhDrawerBackdrop";backdrop.className="fh-drawer-backdrop fh-view-hidden";
- const drawer=document.createElement("aside");drawer.id="fhDrawer";drawer.className="fh-drawer";drawer.setAttribute("aria-label","منوی بیشتر");
- drawer.innerHTML='<div class="fh-drawer-head"><button class="fh-icon-btn" id="fhDrawerClose" aria-label="بستن منو">×</button></div><div class="fh-drawer-profile"><div class="fh-drawer-avatar" id="fhDrawerAvatar">FH</div><div class="fh-drawer-user"><strong id="fhDrawerName">حساب من</strong><span>● آنلاین</span></div></div><button class="fh-drawer-edit" id="fhDrawerProfile" type="button">✎　ویرایش پروفایل</button><div class="fh-drawer-separator"></div><button class="fh-drawer-item fh-drawer-toggle" id="fhNotificationsToggle" type="button"><span>♟</span>اعلان‌ها <i class="fh-toggle" aria-hidden="true"></i></button><button class="fh-drawer-item" data-drawer-action="members" type="button"><span>♟</span>مدیریت اعضا</button><button class="fh-drawer-item" data-drawer-action="requests" type="button"><span>⬟</span>درخواست‌های عضویت <b id="fhRequestBadge" hidden>0</b></button><button class="fh-drawer-item" data-drawer-action="calls" type="button"><span>☎</span>تماس‌ها</button><button class="fh-drawer-item" data-drawer-action="games" type="button"><span>🎮</span>بازی‌ها</button><button class="fh-drawer-item" data-drawer-action="music" type="button"><span>♫</span>موسیقی</button><button class="fh-drawer-item" data-drawer-action="gallery" type="button"><span>▧</span>گالری</button><button class="fh-drawer-item fh-drawer-settings" data-drawer-action="settings" type="button"><span>⚙</span>تنظیمات</button><button class="fh-drawer-item" data-drawer-action="help" type="button"><span>?</span>راهنما و پشتیبانی</button><button class="fh-drawer-item fh-drawer-logout" id="fhDrawerLogout" type="button"><span>⇥</span>خروج از حساب</button><div class="fh-drawer-brand"><div>♛</div><strong>Friends Hub</strong><small>خانه دوستان؛ خانه خاطرات مشترک</small></div>';
- document.body.append(backdrop,drawer);
- nav.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)applyView(b.dataset.view)});
- drawer.addEventListener("click",e=>{
-  const action=e.target.closest("[data-drawer-action]")?.dataset.drawerAction;
-  if(action){
-   if(action==="members")applyView("members");
-   else if(action==="games")applyView("games");
-   else if(action==="music"||action==="gallery"||action==="settings"||action==="help"){applyView("more");const target=action==="music"?"music":action==="gallery"?"gallery":action==="settings"?"settings":"about";document.getElementById(target)?.scrollIntoView({behavior:"auto",block:"start"});}
-   else if(action==="requests"){applyView("chats");document.getElementById("publicChatAdminRequests")?.scrollIntoView({behavior:"auto",block:"start"});}
-   else if(action==="calls"){applyView("members");document.querySelector('[data-call]')?.scrollIntoView({behavior:"auto",block:"center"});}
-  }
- });
+ if($("fhMessengerRoot"))return;
+ const root=document.createElement("div");root.id="fhMessengerRoot";
+ root.innerHTML=[
+ '<header class="fh-topbar"><button class="fh-icon-btn" id="fhMenuBtn" aria-label="منو">☰</button><div class="fh-brand"><span class="fh-brand-mark">FH</span><span>FRIENDS HUB</span></div><div class="fh-top-actions"><button class="fh-icon-btn" id="fhSearchBtn" aria-label="جست‌وجو">⌕</button><button class="fh-icon-btn" id="fhCreateBtn" aria-label="ساخت مورد جدید">＋</button></div></header>',
+ '<main class="fh-app-main"><section id="fhAuthGate"><div id="fhAuthMount"></div></section><section id="fhMainUI" hidden>',
+ '<div class="fh-page-heading"><div><p class="fh-eyebrow">YOUR SPACE</p><h1 id="fhPageTitle">گفت‌وگوها</h1></div><span class="fh-online-pill"><i></i> آنلاین</span></div>',
+ '<div class="fh-section-tabs" id="fhSectionTabs"><button class="is-active" data-list-tab="chats">گفت‌وگوها</button><button data-list-tab="groups">گروه‌ها</button><button data-list-tab="channels">کانال‌ها</button></div>',
+ '<section id="fhListView"><div id="fhListTools" class="fh-list-tools"><span id="fhListCount">گفت‌وگوهای شما</span><button id="fhNewDirectBtn" type="button">＋ گفت‌وگوی جدید</button></div><div id="fhItemsList"></div><div id="fhEmptyState" class="fh-empty-state" hidden><div class="fh-empty-art"><span>●</span><b>●</b><i>●</i></div><h2>هنوز گفت‌وگویی نداری!</h2><p>برای شروع، با شماره موبایل یک نفر گفت‌وگوی خصوصی بساز یا گروه و کانال خودت را ایجاد کن.</p><div class="fh-empty-actions"><button data-open-action="direct">جست‌وجوی کاربر</button><button data-open-action="group">ساخت گروه</button><button data-open-action="channel">ساخت کانال</button></div></div></section>',
+ '<section id="fhChatView" hidden><div class="fh-chat-head"><button id="fhBackToList" class="fh-icon-btn" aria-label="بازگشت">›</button><div class="fh-chat-head-avatar" id="fhChatAvatar">FH</div><div class="fh-chat-head-copy"><strong id="fhChatTitle">گفت‌وگو</strong><small id="fhChatSubtitle">پیام‌رسان Friends Hub</small></div><button id="fhChatMembersBtn" class="fh-icon-btn" hidden title="افزودن عضو">＋</button></div><div id="fhMessageList" class="fh-message-list"><p class="fh-chat-placeholder">هنوز پیامی وجود ندارد. اولین پیام را بفرست!</p></div><form id="fhMessageForm" class="fh-message-form"><input id="fhMessageInput" maxlength="4000" placeholder="پیامت را بنویس..." autocomplete="off" required><button type="submit" aria-label="ارسال">➤</button></form></section>',
+ '<section id="fhChannelsView" hidden></section>',
+ '<section id="fhContactsView" hidden><div class="fh-list-tools"><span>مخاطبین</span><button data-open-action="direct">＋ افزودن گفت‌وگو با شماره</button></div><div class="fh-empty-state"><h2>پیدا کردن افراد</h2><p>شماره موبایل شخص را با کد کشور وارد کن تا اگر حساب قابل جست‌وجو داشت، گفت‌وگوی خصوصی باز شود.</p><button data-open-action="direct">جست‌وجوی شماره</button></div></section>',
+ '<section id="fhCallsView" hidden><div class="fh-empty-state"><h2>تماس‌ها</h2><p>سوابق تماس و تماس‌های ورودی در این بخش قرار می‌گیرند.</p></div></section>',
+ '<section id="fhSettingsView" hidden><div class="fh-settings-card"><h2>تنظیمات حساب</h2><button id="fhEditProfileBtn">✎ ویرایش پروفایل</button><label class="fh-discovery-row"><span><strong>پیدا شدن با شماره موبایل</strong><small>اگر خاموش شود، دیگران با وارد کردن شماره‌ات نمی‌توانند پیدایت کنند.</small></span><input id="fhDiscoverableToggle" type="checkbox" checked></label><button id="fhLogoutBtn" class="fh-logout-btn">خروج از حساب</button></div></section>',
+ '</section></main>',
+ '<nav class="fh-bottom-nav"><button data-bottom-view="contacts"><span>♙</span><small>مخاطبین</small></button><button data-bottom-view="calls"><span>☎</span><small>تماس‌ها</small></button><button class="is-active" data-bottom-view="chats"><span>▤</span><small>گفت‌وگوها</small></button><button data-bottom-view="settings"><span>⚙</span><small>تنظیمات</small></button></nav>',
+ '<div id="fhDrawerBackdrop" class="fh-drawer-backdrop" hidden></div><aside id="fhDrawer" class="fh-drawer" aria-label="منوی حساب"><div class="fh-drawer-head"><button id="fhDrawerClose" class="fh-icon-btn">×</button><strong>منوی حساب</strong></div><div class="fh-drawer-profile"><div class="fh-drawer-avatar" id="fhDrawerAvatar">FH</div><div><strong id="fhDrawerName">حساب من</strong><small>Friends Hub</small></div></div><button id="fhDrawerProfile">✎ ویرایش پروفایل</button><button data-bottom-view="settings">⚙ تنظیمات</button><button id="fhDrawerLogout" class="fh-logout-btn">خروج از حساب</button></aside>',
+ '<div id="fhActionModal" class="fh-action-modal" hidden><div class="fh-action-backdrop" data-action-close></div><section class="fh-action-card"><button class="fh-action-close" data-action-close>×</button><p class="fh-eyebrow">FRIENDS HUB</p><h2 id="fhActionTitle">شروع گفت‌وگو</h2><form id="fhActionForm"></form><p id="fhActionStatus" aria-live="polite"></p></section></div>',
+ '<div id="fhToast" class="fh-toast" aria-live="polite"></div>'
+ ].join("");
+ document.body.appendChild(root);
+ const auth=$("fhAuthPanel");if(auth)$("fhAuthMount").appendChild(auth);
+ const oldMain=document.querySelector("body > main");if(oldMain)oldMain.classList.add("fh-legacy-hidden");
+ const oldHero=document.querySelector("body > header.hero");if(oldHero)oldHero.classList.add("fh-legacy-hidden");
+ const oldNav=document.querySelector("body > nav.main-nav");if(oldNav)oldNav.classList.add("fh-legacy-hidden");
+ const oldFooter=document.querySelector("body > footer");if(oldFooter)oldFooter.classList.add("fh-legacy-hidden");
+ document.body.classList.add("fh-messenger-body");
+ $("fhMenuBtn").addEventListener("click",()=>{$("fhDrawer").classList.add("open");$("fhDrawerBackdrop").hidden=false;});
+ $("fhDrawerClose").addEventListener("click",closeDrawer);$("fhDrawerBackdrop").addEventListener("click",closeDrawer);
+ $("fhSearchBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:open-action",{detail:{kind:"direct"}})));
+ $("fhCreateBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:open-action",{detail:{kind:"menu"}})));
+ $("fhNewDirectBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:open-action",{detail:{kind:"direct"}})));
+ $("fhBackToList").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:back-to-list")));
+ $("fhChatMembersBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:add-group-member")));
+ $("fhMessageForm").addEventListener("submit",e=>{e.preventDefault();window.dispatchEvent(new CustomEvent("fh:send-message"));});
+ $("fhEditProfileBtn").addEventListener("click",()=>{if(typeof openOwnProfileEditor==="function")openOwnProfileEditor();});
  $("fhDrawerProfile").addEventListener("click",()=>{closeDrawer();if(typeof openOwnProfileEditor==="function")openOwnProfileEditor();});
- const notificationButton=$("fhNotificationsToggle");
- const notificationEnabled=localStorage.getItem("fh-notifications-enabled")!=="false";
- notificationButton?.classList.toggle("is-off",!notificationEnabled);
- notificationButton?.addEventListener("click",()=>{const enabled=notificationButton.classList.toggle("is-off")===false;localStorage.setItem("fh-notifications-enabled",String(enabled));});
- $("fhDrawerLogout").addEventListener("click",()=>{closeDrawer();if(typeof logout==="function")logout();else window.dispatchEvent(new CustomEvent("fh:logout-request"));});
- const profileName=document.querySelector("#profileModal [data-profile-name],#profileModal h2,#profileModal h3");
- if(profileName&&$("fhDrawerName"))$("fhDrawerName").textContent=profileName.textContent.trim();
-
- $("fhMenuBtn").addEventListener("click",openDrawer);
- $("fhQuickHome").addEventListener("click",()=>applyView("home"));
- $("fhDrawerClose").addEventListener("click",closeDrawer);
- backdrop.addEventListener("click",closeDrawer);
- document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeDrawer();const modal=$("profileModal");if(modal?.classList.contains("show")){modal.classList.remove("show");modal.hidden=true;modal.setAttribute("aria-hidden","true");document.body.classList.remove("modal-open");}}});
- document.addEventListener("click",e=>{const close=e.target.closest('[data-close="profile"]');if(close){const modal=$("profileModal");if(modal){modal.classList.remove("show");modal.hidden=true;modal.setAttribute("aria-hidden","true");document.body.classList.remove("modal-open");}}});
- applyView("home");
+ $("fhLogoutBtn").addEventListener("click",()=>{if(typeof logout==="function")logout();});
+ $("fhDrawerLogout").addEventListener("click",()=>{closeDrawer();if(typeof logout==="function")logout();});
+ document.querySelectorAll("[data-bottom-view]").forEach(b=>b.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:bottom-view",{detail:{view:b.dataset.bottomView}}))));
+ document.querySelectorAll("[data-list-tab]").forEach(b=>b.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:list-tab",{detail:{tab:b.dataset.listTab}}))));
+ document.querySelectorAll("[data-open-action]").forEach(b=>b.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:open-action",{detail:{kind:b.dataset.openAction}}))));
+ document.querySelectorAll("[data-action-close]").forEach(b=>b.addEventListener("click",closeAction));
+ $("fhActionForm").addEventListener("submit",e=>{e.preventDefault();window.dispatchEvent(new CustomEvent("fh:submit-action"));});
+ $("fhDiscoverableToggle").addEventListener("change",e=>window.dispatchEvent(new CustomEvent("fh:discoverability",{detail:{enabled:e.target.checked}})));
+ window.addEventListener("fh:show-auth",()=>{ $("fhAuthGate").hidden=false;$("fhMainUI").hidden=true;});
+ window.addEventListener("fh:show-app",()=>{ $("fhAuthGate").hidden=true;$("fhMainUI").hidden=false;});
 }
+function closeDrawer(){$("fhDrawer")?.classList.remove("open");if($("fhDrawerBackdrop"))$("fhDrawerBackdrop").hidden=true;}
+function closeAction(){if($("fhActionModal"))$("fhActionModal").hidden=true;}
+window.fhCloseAction=closeAction;
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
