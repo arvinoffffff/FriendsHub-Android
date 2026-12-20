@@ -934,6 +934,7 @@ async function init(){
     if(event.key==="Escape"){
       closeModal("profile");
       closeModal("chat");
+      closeModal("editProfile");
     }
   });
 
