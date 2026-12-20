@@ -87,12 +87,9 @@ async function refreshSession(){
   currentUser=data.session?.user||null;
 
   if(currentUser){
-    const {data:profile}=await supabaseClient
-      .from("profiles")
-      .select("id,display_name")
-      .eq("id",currentUser.id)
-      .maybeSingle();
-
+    let {data:profile,error:profileError}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city').eq('id',currentUser.id).maybeSingle();
+    if(profileError)throw profileError;
+    if(!profile){const suffix=(currentUser.phone||'').replace(/[^0-9]/g,'').slice(-4);const {data:created,error}=await supabaseClient.from('profiles').insert({id:currentUser.id,display_name:suffix?'کاربر '+suffix:'کاربر جدید'}).select('id,display_name,username,bio,status_text,avatar_url,birthday,city').single();if(error)throw error;profile=created;}
     currentProfile=profile;
   }else{
     currentProfile=null;
@@ -100,9 +97,8 @@ async function refreshSession(){
 
   byId("fhLogout").hidden=!currentUser;
   updateMemberAdminControls();
-  if(currentProfile&&byId("fhName"))byId("fhName").value=currentProfile.display_name;
-  renderMembers();
-  if(mafiaUiReady)renderMafiaAuthState();
+  if(currentProfile)renderOwnProfile();
+  await loadMemberRoster();
   if(currentUser){setupCallInbox().catch(error=>setStatus(error.message,true));await loadPublicChat();connectPublicChatRealtime();}
   else {if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
 }function renderMembers(){
