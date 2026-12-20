@@ -528,6 +528,7 @@ function isPublicChatAdmin(){return currentUser?.id===PUBLIC_CHAT_ADMIN_ID;}
 function setPublicChatComposerEnabled(enabled){
   ["publicChatInput","publicChatForm","publicChatFile","recordAudioBtn","recordVideoBtn"].forEach(id=>{const el=byId(id);if(el)el.disabled=!enabled;});
   byId("publicChatForm")?.classList.toggle("fh-chat-locked",!enabled);
+  const submit=byId("publicChatForm")?.querySelector('button[type="submit"]');if(submit)submit.disabled=!enabled;
   document.querySelectorAll(".public-chat-tools .chat-file-button").forEach(el=>el.classList.toggle("fh-chat-disabled",!enabled));
 }
 function renderPublicChatGate(status){
@@ -592,19 +593,18 @@ async function reviewPublicChatRequest(userId,status,button){
 }
 async function refreshPublicChatMembership(){
   if(!currentUser){publicChatMembershipStatus=null;renderPublicChatGate(null);return false;}
-  if(isPublicChatAdmin()){publicChatMembershipStatus="approved";renderPublicChatGate("approved");await loadPublicChatAdminRequests();return true;}
+  if(!publicChatMembershipChannel){
+    publicChatMembershipChannel=supabaseClient.channel("fh-public-chat-membership-"+currentUser.id)
+      .on("postgres_changes",{event:"*",schema:"public",table:"public_chat_members",...(isPublicChatAdmin()?{}:{filter:"user_id=eq."+currentUser.id})},async()=>{await refreshPublicChatMembership();})
+      .subscribe();
+  }
+  if(isPublicChatAdmin()){publicChatMembershipStatus="approved";renderPublicChatGate("approved");await loadPublicChatAdminRequests();await loadPublicChat();return true;}
   const {data,error}=await supabaseClient.from("public_chat_members").select("status").eq("user_id",currentUser.id).maybeSingle();
   if(error){setPublicChatStatus("وضعیت عضویت بررسی نشد: "+error.message,true);publicChatMembershipStatus=null;renderPublicChatGate(null);return false;}
   publicChatMembershipStatus=data?.status||null;
   const approved=renderPublicChatGate(publicChatMembershipStatus);
   if(approved){await loadPublicChat();}
   else{if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
-  if(!publicChatMembershipChannel){
-    const channel=supabaseClient.channel("fh-public-chat-membership-"+currentUser.id)
-      .on("postgres_changes",{event:"*",schema:"public",table:"public_chat_members",...(isPublicChatAdmin()?{}:{filter:"user_id=eq."+currentUser.id})},async()=>{await refreshPublicChatMembership();})
-      .subscribe();
-    publicChatMembershipChannel=channel;
-  }
   return approved;
 }
 async function loadPublicChat(){
