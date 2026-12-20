@@ -123,7 +123,7 @@ body.fh-messenger-body{margin:0;padding:0 0 calc(82px + env(safe-area-inset-bott
 #fhMessengerRoot .fh-app-main{max-width:760px;margin:0 auto;padding:18px 14px 28px}
 #fhAuthGate{min-height:calc(100dvh - 160px);display:grid;place-items:center}
 #fhAuthMount{width:100%}
-#fhAuthPanel{width:min(100% - 24px,440px);box-sizing:border-box;margin:24px auto;padding:28px 22px;border:1px solid rgba(217,189,120,.28);border-radius:24px;background:linear-gradient(155deg,#17263e,#0c1525);box-shadow:0 18px 55px rgba(0,0,0,.24);color:#edf1f7;text-align:right}
+#fhAuthPanel{width:min(calc(100% - 24px),440px);box-sizing:border-box;margin:24px auto;padding:28px 22px;border:1px solid rgba(217,189,120,.28);border-radius:24px;background:linear-gradient(155deg,#17263e,#0c1525);box-shadow:0 18px 55px rgba(0,0,0,.24);color:#edf1f7;text-align:right}
 #fhAuthPanel .fh-auth-mark{width:62px;height:62px;margin:0 auto 14px;display:grid;place-items:center;border:1px solid #d9bd78;border-radius:50%;color:#f0d58f;font-weight:800;font-size:21px}
 #fhAuthPanel h2{margin:8px 0;color:#f0d58f;text-align:center}
 #fhAuthPanel p{color:#a5b1c2;line-height:1.8;text-align:center}
