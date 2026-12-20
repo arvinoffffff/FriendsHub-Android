@@ -12,6 +12,7 @@ let active="home";
 function applyView(name){
  if(!views[name])return;
  active=name;
+ document.body.dataset.fhView=name;
  document.querySelectorAll(".fh-nav-btn").forEach(b=>b.setAttribute("aria-current",b.dataset.view===name?"page":"false"));
  const selectors=Object.values(views).flat();
  selectors.forEach(sel=>document.querySelectorAll(sel).forEach(el=>el.classList.add("fh-view-hidden")));
@@ -33,6 +34,7 @@ function openDrawer(){
 }
 function init(){
  if($("fhTopbar"))return;
+ document.querySelector("main")?.classList.add("fh-shell-view");
  const top=document.createElement("header");top.id="fhTopbar";top.className="fh-topbar";
  top.innerHTML='<button class="fh-icon-btn" id="fhMenuBtn" aria-label="باز کردن منو">☰</button><div class="fh-brand"><span class="fh-brand-mark">FH</span><span>FRIENDS HUB</span></div><button class="fh-icon-btn" id="fhQuickHome" aria-label="رفتن به خانه">⌂</button>';
  document.body.append(top);
