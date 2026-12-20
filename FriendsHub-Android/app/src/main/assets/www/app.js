@@ -567,7 +567,7 @@ async function startCall(mode){
     if(!activeMember){setStatus("ابتدا یک عضو را انتخاب کن.",true);return;}
     if(activeMember.name===currentProfile.display_name){setStatus("نمی‌توانی با خودت تماس بگیری.",true);return;}
     if(callSession){setStatus("یک تماس در حال اجراست؛ ابتدا آن را تمام کن.",true);return;}
-    const {data:recipient,error}=await supabaseClient.from("profiles").select("id,display_name").eq("display_name",activeMember.name).maybeSingle();
+    const {data:recipient,error}=await supabaseClient.from("profiles").select("id,display_name").eq("id",activeMember.profileId).maybeSingle();
     if(error)throw error;
     if(!recipient)throw new Error(activeMember.name+" هنوز حساب نساخته است.");
     activeMember.profileId=recipient.id;
