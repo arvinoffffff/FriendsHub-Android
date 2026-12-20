@@ -49,5 +49,6 @@ body{background:var(--fh-bg);color:var(--fh-text);padding:76px 0 94px}
 .fh-drawer-item span{width:25px;text-align:center;font-size:19px}
 body.fh-drawer-open{overflow:hidden}
 .content-section,.welcome-panel,.about-panel{content-visibility:auto;contain-intrinsic-size:700px}
+body[data-fh-view]:not([data-fh-view="games"]) #gameCenter{display:none!important}
 @media(min-width:760px){body{padding-left:0;padding-right:0}.fh-shell-view{padding-top:18px}.fh-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100% - 24px));border:1px solid var(--fh-line);border-bottom:0;border-radius:18px 18px 0 0}.fh-shell-view .members-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
