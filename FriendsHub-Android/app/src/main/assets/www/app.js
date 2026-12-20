@@ -52,16 +52,52 @@ function loadScript(src){
 
 function renderMemberOptions(){}
 async function loadMemberRoster(){
- const {data,error}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city,last_seen_at').order('display_name',{ascending:true}).limit(300);
+ const {data,error}=await supabaseClient.from('profiles').select('id,display_name,username,phone_display,bio,status_text,avatar_url,birthday,city,last_seen_at').order('display_name',{ascending:true}).limit(300);
  if(error)throw error;
  members.splice(0,members.length,...(data||[]).map(row=>({name:row.display_name,role:row.status_text||'عضو Friends Hub',bio:row.bio||'به Friends Hub خوش آمدی.',seed:row.username||row.display_name,avatar_url:row.avatar_url||null,profileId:row.id,username:row.username||'',birthday:row.birthday||'',city:row.city||''})));
  renderMembers();
 }
-let otpSentPhone='';
-function createAuthPanel(){if(byId('fhAuthPanel'))return;const panel=document.createElement('section');panel.id='fhAuthPanel';panel.dir='rtl';panel.innerHTML=['<div class="fh-auth-mark">FH</div>','<h2>به Friends Hub خوش آمدی</h2>','<p>برای ورود، شماره موبایلت را همراه کد کشور وارد کن.</p>','<label for="fhPhone">شماره موبایل</label>','<input id="fhPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+989121234567" maxlength="18">','<button id="fhSendCode" type="button">ارسال کد تأیید پیامکی</button>','<div id="fhOtpStep" hidden><label for="fhOtp">کد شش‌رقمی پیامک‌شده</label><input id="fhOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><button id="fhVerifyCode" type="button">تأیید و ورود</button><button id="fhResendCode" type="button" class="fh-auth-secondary">ارسال دوباره کد</button></div>','<button id="fhLogout" type="button" hidden>خروج از حساب</button>','<p id="fhStatus" aria-live="polite"></p>'].join('');(document.querySelector('main')||document.body).prepend(panel);byId('fhSendCode').addEventListener('click',sendPhoneCode);byId('fhVerifyCode').addEventListener('click',verifyPhoneCode);byId('fhResendCode').addEventListener('click',sendPhoneCode);byId('fhOtp').addEventListener('keydown',e=>{if(e.key==='Enter')verifyPhoneCode();});byId('fhPhone').addEventListener('keydown',e=>{if(e.key==='Enter')sendPhoneCode();});byId('fhLogout').addEventListener('click',logout);}
-function normalizedPhone(){const phone=(byId('fhPhone')?.value||'').trim().replace(/[ ()-]/g,'');if(!phone.startsWith('+')||phone.length<9||phone.length>16||!/^[0-9]+$/.test(phone.slice(1)))throw new Error('شماره را همراه کد کشور وارد کن؛ نمونه: +989121234567');return phone;}
-async function sendPhoneCode(){try{if(!supabaseClient)throw new Error('اتصال به سرویس ورود برقرار نیست.');const phone=normalizedPhone();byId('fhSendCode').disabled=true;setStatus('در حال ارسال کد پیامکی...');const {error}=await supabaseClient.auth.signInWithOtp({phone,options:{shouldCreateUser:true}});if(error)throw error;otpSentPhone=phone;byId('fhOtpStep').hidden=false;setStatus('کد تأیید ارسال شد. پیامک را بررسی کن.');byId('fhOtp')?.focus();}catch(error){setStatus(error.message||'ارسال پیامک انجام نشد.',true);}finally{if(byId('fhSendCode'))byId('fhSendCode').disabled=false;}}
-async function verifyPhoneCode(){try{if(!supabaseClient||!otpSentPhone)throw new Error('ابتدا کد پیامکی را درخواست کن.');const token=byId('fhOtp').value.trim();if(!/^[0-9]{6}$/.test(token))throw new Error('کد تأیید باید شش رقم باشد.');byId('fhVerifyCode').disabled=true;setStatus('در حال تأیید شماره...');const {data,error}=await supabaseClient.auth.verifyOtp({phone:otpSentPhone,token,type:'sms'});if(error)throw error;if(!data.session)throw new Error('ورود تأیید شد اما نشست کاربری ساخته نشد.');await refreshSession();setStatus('ورود با موفقیت انجام شد.');}catch(error){setStatus(error.message||'کد تأیید معتبر نیست.',true);}finally{if(byId('fhVerifyCode'))byId('fhVerifyCode').disabled=false;}}
+let authMode='login';
+function usernameEmail(username){return username.trim().toLowerCase()+'@accounts.friendshub.invalid';}
+function createAuthPanel(){
+ if(byId('fhAuthPanel'))return;
+ const panel=document.createElement('section');panel.id='fhAuthPanel';panel.dir='rtl';
+ panel.innerHTML='<div class="fh-auth-mark">FH</div><h2>به Friends Hub خوش آمدی</h2><p id="fhAuthIntro">برای ورود، نام کاربری و رمز عبورت را وارد کن.</p><div class="fh-auth-tabs"><button id="fhLoginTab" type="button" aria-pressed="true">ورود</button><button id="fhRegisterTab" type="button" aria-pressed="false">ساخت حساب</button></div><form id="fhAuthForm"><div id="fhRegisterFields" hidden><label for="fhDisplayName">نام نمایشی</label><input id="fhDisplayName" maxlength="40" autocomplete="name" placeholder="نامی که دیگران می‌بینند"><label for="fhPhoneDisplay">شماره تلفن (اختیاری و فقط نمایشی)</label><input id="fhPhoneDisplay" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="شماره تلفن"></div><label for="fhUsername">نام کاربری اختصاصی</label><input id="fhUsername" type="text" maxlength="24" autocomplete="username" autocapitalize="none" placeholder="فقط حروف انگلیسی، عدد و _" required><label for="fhPassword">رمز عبور</label><input id="fhPassword" type="password" minlength="8" maxlength="72" autocomplete="current-password" placeholder="حداقل ۸ نویسه" required><button id="fhAuthSubmit" type="submit">ورود</button></form><button id="fhLogout" type="button" hidden>خروج از حساب</button><p id="fhStatus" aria-live="polite"></p>';
+ (document.querySelector('main')||document.body).prepend(panel);
+ byId('fhLoginTab').onclick=()=>setAuthMode('login');byId('fhRegisterTab').onclick=()=>setAuthMode('register');
+ byId('fhAuthForm').addEventListener('submit',submitUsernameAuth);
+ byId('fhLogout').addEventListener('click',logout);
+}
+function setAuthMode(mode){
+ authMode=mode;const registering=mode==='register';
+ byId('fhRegisterFields').hidden=!registering;
+ byId('fhAuthIntro').textContent=registering?'نام کاربری و رمز عبور خودت را بساز. شماره تلفن اختیاری است.':'برای ورود، نام کاربری و رمز عبورت را وارد کن.';
+ byId('fhLoginTab').setAttribute('aria-pressed',String(!registering));byId('fhRegisterTab').setAttribute('aria-pressed',String(registering));
+ byId('fhAuthSubmit').textContent=registering?'ساخت حساب و ورود':'ورود';
+ byId('fhPassword').autocomplete=registering?'new-password':'current-password';
+}
+async function submitUsernameAuth(event){
+ event.preventDefault();
+ const username=byId('fhUsername').value.trim().toLowerCase(),password=byId('fhPassword').value;
+ const button=byId('fhAuthSubmit');
+ try{
+  if(!supabaseClient)throw new Error('اتصال به سرور برقرار نیست.');
+  if(!/^[a-z0-9_]{3,24}$/.test(username))throw new Error('نام کاربری باید ۳ تا ۲۴ نویسه و فقط شامل حروف انگلیسی، عدد و _ باشد.');
+  if(password.length<8)throw new Error('رمز عبور باید حداقل ۸ نویسه باشد.');
+  button.disabled=true;setStatus(authMode==='register'?'در حال ساخت حساب...':'در حال ورود...');
+  if(authMode==='register'){
+   const display_name=byId('fhDisplayName').value.trim(),phone_display=byId('fhPhoneDisplay').value.trim();
+   const {data,error}=await supabaseClient.functions.invoke('username-register',{body:{username,password,display_name,phone_display}});
+   if(error)throw error;
+   if(data?.error)throw new Error(data.error);
+  }
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email:usernameEmail(username),password});
+  if(error)throw error;
+  if(!data.session)throw new Error('ورود انجام نشد؛ دوباره تلاش کن.');
+  await refreshSession();setStatus('با موفقیت وارد Friends Hub شدی.');
+ }catch(error){setStatus(error.message||'ورود انجام نشد.',true);}
+ finally{button.disabled=false;}
+}
 async function logout(){
   const {error}=await supabaseClient.auth.signOut();
   if(error)setStatus(error.message,true);
@@ -93,7 +129,7 @@ async function refreshSession(){
     if(profileError)throw profileError;
     if(!profile){
       const suffix=(currentUser.phone||'').replace(/[^0-9]/g,'').slice(-4);
-      const {data:created,error}=await supabaseClient.from('profiles').insert({id:currentUser.id,display_name:suffix?'کاربر '+suffix:'کاربر جدید'}).select('id,display_name,username,bio,status_text,avatar_url,birthday,city,last_seen_at').single();
+      const {data:created,error}=await supabaseClient.from('profiles').insert({id:currentUser.id,display_name:suffix?'کاربر '+suffix:'کاربر جدید'}).select('id,display_name,username,phone_display,bio,status_text,avatar_url,birthday,city,last_seen_at').single();
       if(error)throw error;
       profile=created;
     }
