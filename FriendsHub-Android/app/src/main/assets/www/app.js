@@ -96,8 +96,7 @@ async function refreshSession(){
   byId("fhLogout").hidden=!currentUser;
   updateMemberAdminControls();
   if(currentProfile)renderOwnProfile();
-  await loadMemberRoster();
-  if(currentUser){setupCallInbox().catch(error=>setStatus(error.message,true));await loadPublicChat();connectPublicChatRealtime();}
+  if(currentUser){await loadMemberRoster();setupCallInbox().catch(error=>setStatus(error.message,true));await loadPublicChat();connectPublicChatRealtime();}
   else {if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
 }function renderMembers(){
   const grid=byId("membersGrid");
@@ -153,7 +152,7 @@ async function startChat(){
   const {data:recipient,error}=await supabaseClient
     .from("profiles")
     .select("id,display_name")
-    .eq("display_name",activeMember.name)
+    .eq("id",activeMember.profileId)
     .maybeSingle();
 
   if(error){
@@ -948,7 +947,6 @@ async function init(){
   try{
     await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
     supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-    await loadMemberRoster();
     await refreshSession();
     await loadSavedMedia();
     if(currentUser)renderMafiaAuthState();
