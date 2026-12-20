@@ -59,7 +59,12 @@ function loadScript(src){
 }
 
 function renderMemberOptions(){}
-async function loadMemberRoster(){const {data,error}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city').order('display_name',{ascending:true}).limit(300);if(error)throw error;members.splice(0,members.length,...(data||[]).map(row=>({name:row.display_name,role:row.status_text||'عضو Friends Hub',bio:row.bio||'به Friends Hub خوش آمدی.',seed:row.username||row.display_name,avatar_url:row.avatar_url||null,profileId:row.id,username:row.username||'',birthday:row.birthday||'',city:row.city||''})));renderMembers();}
+async function loadMemberRoster(){
+ const {data,error}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city').order('display_name',{ascending:true}).limit(300);
+ if(error)throw error;
+ members.splice(0,members.length,...(data||[]).map(row=>({name:row.display_name,role:row.status_text||'عضو Friends Hub',bio:row.bio||'به Friends Hub خوش آمدی.',seed:row.username||row.display_name,avatar_url:row.avatar_url||null,profileId:row.id,username:row.username||'',birthday:row.birthday||'',city:row.city||''})));
+ renderMembers();
+}
 function updateMemberAdminControls(){const button=byId('fhAddMemberBtn');if(button)button.hidden=currentUser?.id!=='c0e7c4ab-d22f-4c91-a5cc-d9b9b0744882';}
 async function addMemberToServer(){setStatus('در نسخه پیام‌رسان، هر کاربر با شماره خودش عضو می‌شود.');}
 let otpSentPhone='';
@@ -105,20 +110,9 @@ async function refreshSession(){
   const grid=byId("membersGrid");
   if(!grid)return;
 
-  grid.innerHTML=members.map(member=>`
-    <button type="button" class="member-card" data-member="${escapeHTML(member.name)}" aria-label="نمایش پروفایل ${escapeHTML(member.name)}">
-      <img class="member-avatar" src="https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(member.seed)}"
-      alt="تصویر نمایه ${escapeHTML(member.name)}" loading="lazy">
-      <h3>${escapeHTML(member.name)}</h3>
-      <p>${escapeHTML(member.role)}</p>
-    </button>
-  `).join("");
+  grid.innerHTML=members.map(member=>'<button type="button" class="member-card" data-member-id="'+escapeHTML(member.profileId||'')+'" aria-label="نمایش پروفایل '+escapeHTML(member.name)+'"><img class="member-avatar" src="'+escapeHTML(member.avatar_url||('https://api.dicebear.com/9.x/initials/svg?seed='+encodeURIComponent(member.seed)))+'" alt="تصویر نمایه '+escapeHTML(member.name)+'" loading="lazy"><h3>'+escapeHTML(member.name)+'</h3><p>'+escapeHTML(member.role||'عضو Friends Hub')+'</p></button>').join("");
 
-  grid.querySelectorAll("[data-member]").forEach(card=>{
-    card.addEventListener("click",()=>{
-      openMember(card.dataset.member);
-    });
-  });
+  grid.querySelectorAll("[data-member-id]").forEach(card=>card.addEventListener("click",()=>openMemberById(card.dataset.memberId)));
 }
 
 function openMember(name){
