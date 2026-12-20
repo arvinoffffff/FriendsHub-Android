@@ -217,3 +217,5 @@ body.fh-messenger-body{margin:0;padding:0 0 calc(82px + env(safe-area-inset-bott
 .fh-message-actions{display:flex;gap:6px;margin-top:6px}
 .fh-message-actions button{border:0;background:transparent;color:#d9bd78;font:inherit;font-size:10px;padding:3px 6px}
 .fh-message small{display:block}
+
+.fh-directory-result{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;padding:12px 14px;margin:6px 0;border:1px solid rgba(198,163,74,.28);border-radius:12px;background:rgba(255,255,255,.035);color:inherit;text-align:right;cursor:pointer}.fh-directory-result small{opacity:.72;font-size:.82em}.fh-directory-result:disabled{opacity:.55;cursor:wait}
