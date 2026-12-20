@@ -34,7 +34,7 @@ function init(){
  $("fhCreateBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:open-action",{detail:{kind:"menu"}})));
  $("fhNewDirectBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:open-action",{detail:{kind:"direct"}})));
  $("fhBackToList").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:back-to-list")));
- $("fhChatMembersBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:add-group-member")));
+ $("fhChatMembersBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:manage-members")));
  $("fhMessageForm").addEventListener("submit",e=>{e.preventDefault();window.dispatchEvent(new CustomEvent("fh:send-message"));});
  $("fhMessageFile").addEventListener("change",()=>window.dispatchEvent(new CustomEvent("fh:send-attachment")));\n $("fhRecordAudioBtn").addEventListener("click",()=>window.dispatchEvent(new CustomEvent("fh:toggle-recording")));
  $("fhNotificationsBtn").addEventListener("click",async()=>{if(!("Notification" in window)){alert("اعلان در این محیط پشتیبانی نمی‌شود.");return;}const p=await Notification.requestPermission();$("fhNotificationsBtn").textContent=p==="granted"?"🔔 اعلان‌ها فعال است":"🔔 فعال‌سازی اعلان‌ها";});
