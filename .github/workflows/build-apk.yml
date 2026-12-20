@@ -50,6 +50,8 @@ jobs:
           mkdir -p www
           cp -R FriendsHub-Android/app/src/main/assets/www/. www/
           node --check www/app.js
+          node --check www/messenger-shell.js
+          node --check www/messenger-core.js
           node --check www/v2.js
           node --check www/public-calls.js
           node --check www/arcade.js
