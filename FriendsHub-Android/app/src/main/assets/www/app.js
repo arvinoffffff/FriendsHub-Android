@@ -52,7 +52,7 @@ function loadScript(src){
 
 function renderMemberOptions(){}
 async function loadMemberRoster(){
- const {data,error}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city').order('display_name',{ascending:true}).limit(300);
+ const {data,error}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city,last_seen_at').order('display_name',{ascending:true}).limit(300);
  if(error)throw error;
  members.splice(0,members.length,...(data||[]).map(row=>({name:row.display_name,role:row.status_text||'عضو Friends Hub',bio:row.bio||'به Friends Hub خوش آمدی.',seed:row.username||row.display_name,avatar_url:row.avatar_url||null,profileId:row.id,username:row.username||'',birthday:row.birthday||'',city:row.city||''})));
  renderMembers();
@@ -81,15 +81,17 @@ async function refreshSession(){
   const {data}=await supabaseClient.auth.getSession();
   currentUser=data.session?.user||null;
   if(currentUser){
-    let {data:profile,error:profileError}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city').eq('id',currentUser.id).maybeSingle();
+    let {data:profile,error:profileError}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city,last_seen_at').eq('id',currentUser.id).maybeSingle();
     if(profileError)throw profileError;
     if(!profile){
       const suffix=(currentUser.phone||'').replace(/[^0-9]/g,'').slice(-4);
-      const {data:created,error}=await supabaseClient.from('profiles').insert({id:currentUser.id,display_name:suffix?'کاربر '+suffix:'کاربر جدید'}).select('id,display_name,username,bio,status_text,avatar_url,birthday,city').single();
+      const {data:created,error}=await supabaseClient.from('profiles').insert({id:currentUser.id,display_name:suffix?'کاربر '+suffix:'کاربر جدید'}).select('id,display_name,username,bio,status_text,avatar_url,birthday,city,last_seen_at').single();
       if(error)throw error;
       profile=created;
     }
     currentProfile=profile;
+    // Update presence timestamp on login/resume; this is a lightweight fallback for last-seen display.
+    supabaseClient.from('profiles').update({last_seen_at:new Date().toISOString()}).eq('id',currentUser.id).then(({error})=>{if(error)console.warn('last_seen update failed',error.message);});
     setupCallInbox().catch(error=>setStatus(error.message,true));
   }else{
     currentProfile=null;
@@ -128,7 +130,7 @@ async function saveOwnProfile(event){
  let avatar_url=currentProfile.avatar_url||null;const file=byId('editAvatarFile').files?.[0];
  if(file){if(!file.type.startsWith('image/'))throw new Error('فایل انتخاب‌شده تصویر نیست.');if(file.size>5*1024*1024)throw new Error('حجم تصویر باید کمتر از ۵ مگابایت باشد.');const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';const objectPath=currentUser.id+'/profile/avatar-'+Date.now()+'.'+ext;const {error:uploadError}=await supabaseClient.storage.from('friends-hub-media').upload(objectPath,file,{upsert:true,contentType:file.type});if(uploadError)throw uploadError;avatar_url=supabaseClient.storage.from('friends-hub-media').getPublicUrl(objectPath).data.publicUrl;}
  const changes={display_name,username:username||null,bio:byId('editBio').value.trim().slice(0,500),status_text:byId('editStatusText').value.trim().slice(0,80),birthday:byId('editBirthday').value||null,city:byId('editCity').value.trim().slice(0,80),avatar_url,updated_at:new Date().toISOString()};
- const {data,error}=await supabaseClient.from('profiles').update(changes).eq('id',currentUser.id).select('id,display_name,username,bio,status_text,avatar_url,birthday,city').single();if(error)throw error;currentProfile=data;await loadMemberRoster();renderOwnProfile();closeModal('editProfile');if(byId('profileName'))byId('profileName').textContent=data.display_name;if(byId('profileRole'))byId('profileRole').textContent=data.status_text||'عضو Friends Hub';if(byId('profileBio'))byId('profileBio').textContent=data.bio||'';setStatus('اطلاعات پروفایل ذخیره شد.');
+ const {data,error}=await supabaseClient.from('profiles').update(changes).eq('id',currentUser.id).select('id,display_name,username,bio,status_text,avatar_url,birthday,city,last_seen_at').single();if(error)throw error;currentProfile=data;await loadMemberRoster();renderOwnProfile();closeModal('editProfile');if(byId('profileName'))byId('profileName').textContent=data.display_name;if(byId('profileRole'))byId('profileRole').textContent=data.status_text||'عضو Friends Hub';if(byId('profileBio'))byId('profileBio').textContent=data.bio||'';setStatus('اطلاعات پروفایل ذخیره شد.');
  }catch(error){setStatus(error.message||'ذخیره پروفایل انجام نشد.',true);}finally{button.disabled=false;}
 }
 function closeModal(name){
