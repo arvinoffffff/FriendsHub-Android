@@ -582,12 +582,12 @@ async function startCall(mode){
     await setupCallInbox();
     const pair=[currentUser.id,recipient.id].sort().join(":");
     const room="fh-call:"+pair;
-    callSession={role:"caller",mode,remoteId:recipient.id,remoteName:recipient.display_name,room,accepted:false,queuedCandidates:[],offerSent:false};
+    callSession={role:"caller",mode,remoteId:recipient.id,remoteName:recipient.display_name,room,startedAt:new Date().toISOString(),accepted:false,queuedCandidates:[],offerSent:false};
     await createCallWindow(mode,recipient.display_name);
     await joinPairChannel();
     const sent=await inboxChannel.send({type:"broadcast",event:"call-invite",payload:{from:currentUser.id,fromName:currentProfile.display_name,to:recipient.id,mode,room,createdAt:Date.now()}});
     if(sent!="ok")throw new Error("دعوت تماس ارسال نشد؛ کانال تماس را بررسی کن.");
-    callSession.timeout=setTimeout(()=>{if(callSession&&callSession.role==="caller"&&!callSession.accepted){setStatus("پاسخی دریافت نشد؛ تماس پایان یافت.",true);endCall(false);}},45000);
+    callSession.timeout=setTimeout(()=>{if(callSession&&callSession.role==="caller"&&!callSession.accepted){callSession.endStatus="missed";setStatus("پاسخی دریافت نشد؛ تماس پایان یافت.",true);endCall(false);}},45000);
     setStatus("درخواست تماس برای "+recipient.display_name+" ارسال شد؛ منتظر پاسخ هستیم.");
   }catch(error){
     setStatus(error.message||"شروع تماس ممکن نشد.",true);
@@ -674,7 +674,7 @@ async function showIncomingInvite(invite){
   byId("fhAcceptCall").onclick=acceptIncomingCall;
   byId("fhRejectCall").onclick=rejectIncomingCall;
   try{
-    callSession={role:"callee",mode:invite.mode,remoteId:invite.from,remoteName:invite.fromName,room:invite.room,accepted:false,queuedCandidates:[],offer:null};
+    callSession={role:"callee",mode:invite.mode,remoteId:invite.from,remoteName:invite.fromName,room:invite.room,startedAt:invite.createdAt?new Date(invite.createdAt).toISOString():new Date().toISOString(),accepted:false,queuedCandidates:[],offer:null};
     await joinPairChannel();
     await sendCallSignal("ready");
   }catch(error){
@@ -696,7 +696,7 @@ async function acceptIncomingCall(){
 }
 
 async function rejectIncomingCall(){
-  if(callSession)await sendCallSignal("reject");
+  if(callSession){callSession.endStatus="rejected";await sendCallSignal("reject");}
   if(incomingCallBox){incomingCallBox.remove();incomingCallBox=null;}
   pendingInvite=null;
   await endCall(false);
@@ -762,7 +762,7 @@ async function handleCallSignal(message){
     if(callSession.pc?.remoteDescription)await callSession.pc.addIceCandidate(candidate);
     else callSession.queuedCandidates.push(candidate);
   }else if(message.type==="reject"){
-    setStatus("طرف مقابل تماس را رد کرد.",true);await endCall(false);
+    callSession.endStatus="rejected";setStatus("طرف مقابل تماس را رد کرد.",true);await endCall(false);
   }else if(message.type==="hangup"){
     setStatus("تماس توسط طرف مقابل پایان یافت.");await endCall(false);
   }
@@ -802,6 +802,7 @@ async function endCall(notify=true){
   const old=callSession;
   if(old&&notify&&pairChannel){try{await sendCallSignal("hangup");}catch(_){}}
   if(old?.timeout)clearTimeout(old.timeout);
+  if(old&&currentUser&&old.remoteId){const callerId=old.role==="caller"?currentUser.id:old.remoteId;const receiverId=old.role==="caller"?old.remoteId:currentUser.id;const status=old.endStatus||(old.accepted?"completed":"missed");supabaseClient.from("call_history").insert({caller_id:callerId,receiver_id:receiverId,mode:old.mode==="video"?"video":"audio",status,started_at:old.startedAt||new Date().toISOString(),ended_at:new Date().toISOString()}).then(({error})=>{if(error)console.warn("call history save failed",error.message);window.dispatchEvent(new CustomEvent("fh:call-history-updated"));});}
   if(old?.localStream)old.localStream.getTracks().forEach(track=>track.stop());
   if(old?.pc){old.pc.ontrack=null;old.pc.onicecandidate=null;old.pc.close();}
   callSession=null;pendingInvite=null;
