@@ -22,6 +22,7 @@ function init(){
  ].join("");
  document.body.appendChild(root);
  const auth=$("fhAuthPanel");if(auth)$("fhAuthMount").appendChild(auth);
+ ["profileModal","chatModal","editProfileModal"].forEach(id=>{const modal=$(id);if(modal)document.body.appendChild(modal);});
  const oldMain=document.querySelector("body > main");if(oldMain)oldMain.classList.add("fh-legacy-hidden");
  const oldHero=document.querySelector("body > header.hero");if(oldHero)oldHero.classList.add("fh-legacy-hidden");
  const oldNav=document.querySelector("body > nav.main-nav");if(oldNav)oldNav.classList.add("fh-legacy-hidden");
@@ -45,8 +46,8 @@ function init(){
  document.querySelectorAll("[data-action-close]").forEach(b=>b.addEventListener("click",closeAction));
  $("fhActionForm").addEventListener("submit",e=>{e.preventDefault();window.dispatchEvent(new CustomEvent("fh:submit-action"));});
  $("fhDiscoverableToggle").addEventListener("change",e=>window.dispatchEvent(new CustomEvent("fh:discoverability",{detail:{enabled:e.target.checked}})));
- window.addEventListener("fh:show-auth",()=>{ $("fhAuthGate").hidden=false;$("fhMainUI").hidden=true;});
- window.addEventListener("fh:show-app",()=>{ $("fhAuthGate").hidden=true;$("fhMainUI").hidden=false;});
+ window.addEventListener("fh:show-auth",()=>{ $("fhAuthGate").hidden=false;$("fhMainUI").hidden=true;document.querySelector(".fh-bottom-nav").hidden=true;$("fhMenuBtn").hidden=true;$("fhSearchBtn").hidden=true;$("fhCreateBtn").hidden=true;});
+ window.addEventListener("fh:show-app",()=>{ $("fhAuthGate").hidden=true;$("fhMainUI").hidden=false;document.querySelector(".fh-bottom-nav").hidden=false;$("fhMenuBtn").hidden=false;$("fhSearchBtn").hidden=false;$("fhCreateBtn").hidden=false;});
 }
 function closeDrawer(){$("fhDrawer")?.classList.remove("open");if($("fhDrawerBackdrop"))$("fhDrawerBackdrop").hidden=true;}
 function closeAction(){if($("fhActionModal"))$("fhActionModal").hidden=true;}
