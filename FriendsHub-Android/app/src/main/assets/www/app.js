@@ -229,7 +229,7 @@ async function refreshSession(){
   if(currentProfile&&byId("fhName"))byId("fhName").value=currentProfile.display_name;
   renderMembers();
   if(mafiaUiReady)renderMafiaAuthState();
-  if(currentUser){setupCallInbox().catch(error=>setStatus(error.message,true));loadPublicChat();connectPublicChatRealtime();}
+  if(currentUser){setupCallInbox().catch(error=>setStatus(error.message,true));await loadPublicChat();connectPublicChatRealtime();}
   else {if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
 }function renderMembers(){
   const grid=byId("membersGrid");
@@ -525,7 +525,7 @@ async function loadPublicChat(){
   if(!supabaseClient)return;
   const box=byId("publicChatMessages");if(!box)return;
   const {data,error}=await supabaseClient.from("public_messages")
-    .select("*").order("created_at",{ascending:true}).limit(300);
+    .select("*").order("created_at",{ascending:true}).limit(120);
   if(error){setPublicChatStatus("گفت‌وگوی عمومی آماده نیست: "+error.message,true);return;}
   box.innerHTML="";
   if(!data?.length){box.innerHTML='<p class="chat-notice">هنوز پیامی در گفت‌وگوی عمومی نیست. اولین پیام را بفرست!</p>';return;}
@@ -621,7 +621,7 @@ function stopPublicRecording(){
 }
 function connectPublicChatRealtime(){
   if(!supabaseClient||!currentUser)return;
-  if(publicChatChannel)supabaseClient.removeChannel(publicChatChannel);
+  if(publicChatChannel)return;
   publicChatChannel=supabaseClient.channel("fh-public-chat")
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"public_messages"},payload=>renderPublicChatMessage(payload.new))
     .on("postgres_changes",{event:"DELETE",schema:"public",table:"public_messages"},payload=>{
@@ -1291,8 +1291,6 @@ async function init(){
     await loadMemberRoster();
     await refreshSession();
     await loadSavedMedia();
-    await loadPublicChat();
-    if(currentUser)connectPublicChatRealtime();
     if(currentUser)renderMafiaAuthState();
   }catch(error){
     setStatus("بخش ورود و گفت‌وگو فعلاً به سرور وصل نشد؛ نمایش اعضا همچنان فعال است. "+error.message,true);
