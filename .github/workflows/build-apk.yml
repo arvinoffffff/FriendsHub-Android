@@ -1,4 +1,4 @@
-name: Build Friends Hub APK (Capacitor)
+name: Build Friends Hub APK (Capacitor) # rebuild after syntax fix
 on:
   workflow_dispatch:
   push:
