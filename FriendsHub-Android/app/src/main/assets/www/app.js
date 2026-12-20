@@ -58,8 +58,6 @@ async function loadMemberRoster(){
  members.splice(0,members.length,...(data||[]).map(row=>({name:row.display_name,role:row.status_text||'عضو Friends Hub',bio:row.bio||'به Friends Hub خوش آمدی.',seed:row.username||row.display_name,avatar_url:row.avatar_url||null,profileId:row.id,username:row.username||'',birthday:row.birthday||'',city:row.city||''})));
  renderMembers();
 }
-function updateMemberAdminControls(){const button=byId('fhAddMemberBtn');if(button)button.hidden=currentUser?.id!=='c0e7c4ab-d22f-4c91-a5cc-d9b9b0744882';}
-async function addMemberToServer(){setStatus('در نسخه پیام‌رسان، هر کاربر با شماره خودش عضو می‌شود.');}
 let otpSentPhone='';
 function createAuthPanel(){if(byId('fhAuthPanel'))return;const panel=document.createElement('section');panel.id='fhAuthPanel';panel.dir='rtl';panel.innerHTML=['<div class="fh-auth-mark">FH</div>','<h2>به Friends Hub خوش آمدی</h2>','<p>برای ورود، شماره موبایلت را همراه کد کشور وارد کن.</p>','<label for="fhPhone">شماره موبایل</label>','<input id="fhPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+989121234567" maxlength="18">','<button id="fhSendCode" type="button">ارسال کد تأیید پیامکی</button>','<div id="fhOtpStep" hidden><label for="fhOtp">کد شش‌رقمی پیامک‌شده</label><input id="fhOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><button id="fhVerifyCode" type="button">تأیید و ورود</button><button id="fhResendCode" type="button" class="fh-auth-secondary">ارسال دوباره کد</button></div>','<button id="fhLogout" type="button" hidden>خروج از حساب</button>','<p id="fhStatus" aria-live="polite"></p>'].join('');(document.querySelector('main')||document.body).prepend(panel);byId('fhSendCode').addEventListener('click',sendPhoneCode);byId('fhVerifyCode').addEventListener('click',verifyPhoneCode);byId('fhResendCode').addEventListener('click',sendPhoneCode);byId('fhOtp').addEventListener('keydown',e=>{if(e.key==='Enter')verifyPhoneCode();});byId('fhPhone').addEventListener('keydown',e=>{if(e.key==='Enter')sendPhoneCode();});byId('fhLogout').addEventListener('click',logout);}
 function normalizedPhone(){const phone=(byId('fhPhone')?.value||'').trim().replace(/[ ()-]/g,'');if(!phone.startsWith('+')||phone.length<9||phone.length>16||!/^[0-9]+$/.test(phone.slice(1)))throw new Error('شماره را همراه کد کشور وارد کن؛ نمونه: +989121234567');return phone;}
@@ -95,7 +93,6 @@ async function refreshSession(){
 
   byId("fhLogout").hidden=!currentUser;
   if(byId("fhAuthPanel"))byId("fhAuthPanel").hidden=!!currentUser;
-  updateMemberAdminControls();
   if(currentProfile)renderOwnProfile();
   if(currentUser){await loadMemberRoster();setupCallInbox().catch(error=>setStatus(error.message,true));const chatApproved=await refreshPublicChatMembership();if(chatApproved)connectPublicChatRealtime();}
   else {publicChatMembershipStatus=null;renderPublicChatGate(null);if(publicChatMembershipChannel){supabaseClient.removeChannel(publicChatMembershipChannel);publicChatMembershipChannel=null;}members.splice(0,members.length);renderMembers();if(inboxChannel){supabaseClient.removeChannel(inboxChannel);inboxChannel=null;inboxReadyPromise=null;}if(publicChatChannel){supabaseClient.removeChannel(publicChatChannel);publicChatChannel=null;}}
@@ -1004,7 +1001,6 @@ async function init(){
   // اجزای اصلی سایت، مخصوصاً کارت اعضا، نباید به اتصال سوپابیس وابسته باشند.
   createAuthPanel();
   renderMembers();
-  if(byId("fhAddMemberBtn"))byId("fhAddMemberBtn").addEventListener("click",addMemberToServer);
   setupGallery();
   setupMusic();
   setupPublicChat();
