@@ -61,7 +61,7 @@ function init(){
  const notificationEnabled=localStorage.getItem("fh-notifications-enabled")!=="false";
  notificationButton?.classList.toggle("is-off",!notificationEnabled);
  notificationButton?.addEventListener("click",()=>{const enabled=notificationButton.classList.toggle("is-off")===false;localStorage.setItem("fh-notifications-enabled",String(enabled));});
- $("fhDrawerLogout").addEventListener("click",()=>{closeDrawer();const logout=document.querySelector('[data-action="logout"],#logoutBtn,#signOutBtn,button[onclick*="logout"]');if(logout)logout.click();else window.dispatchEvent(new CustomEvent("fh:logout-request"));});
+ $("fhDrawerLogout").addEventListener("click",()=>{closeDrawer();if(typeof logout==="function")logout();else window.dispatchEvent(new CustomEvent("fh:logout-request"));});
  const profileName=document.querySelector("#profileModal [data-profile-name],#profileModal h2,#profileModal h3");
  if(profileName&&$("fhDrawerName"))$("fhDrawerName").textContent=profileName.textContent.trim();
 
