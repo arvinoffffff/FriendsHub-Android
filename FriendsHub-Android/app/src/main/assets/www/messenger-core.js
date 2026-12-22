@@ -168,20 +168,32 @@ async function manageCurrentMembers(){
  const isChannel=activeMode==="channel",id=isChannel?activeChannel.id:activeConversation.id;
  const owner=isChannel?activeChannel.myRole==="owner":activeConversation.myRole==="owner";
  const choices=owner?"add=افزودن، promote=ارتقای مدیر، demote=عزل مدیر، remove=حذف عضو":"add=افزودن، remove=حذف عضو";
- const action=prompt("مدیریت "+(isChannel?"کانال":"گروه")+"\n"+choices+"\n\nیکی از این عبارت‌ها را دقیق وارد کن: add / "+(owner?"promote / demote / ":"")+"remove","add");
+ const action=prompt("مدیریت "+(isChannel?"کانال":"گروه")+"\n"+choices+"\n\nیکی از عبارت‌ها را وارد کن: add / "+(owner?"promote / demote / ":"")+"remove","add");
  if(!action)return;
  const allowed=owner?["add","promote","demote","remove"]:["add","remove"];
  if(!allowed.includes(action.trim())){toast("عملیات معتبر نیست.",true);return;}
- const phone=prompt("شماره موبایل عضو را همراه کد کشور وارد کن:");
- if(!phone)return;
- const rpc=isChannel?"manage_channel_member_by_phone":"manage_conversation_member_by_phone";
- const args=isChannel?{p_channel_id:id,p_phone:phone.trim(),p_action:action.trim()}:{p_conversation_id:id,p_phone:phone.trim(),p_action:action.trim()};
- const {error}=await supabaseClient.rpc(rpc,args);
- if(error){toast(error.message,true);return;}
- toast(({add:"عضو اضافه شد.",promote:"عضو به مدیر ارتقا یافت.",demote:"دسترسی مدیریت برداشته شد.",remove:"عضو حذف شد."})[action.trim()]);
- if(isChannel)await loadChannels();else await loadConversations();
+ if(isChannel){
+  const phone=prompt("شماره موبایل عضو را وارد کن:");if(!phone)return;
+  const {error}=await supabaseClient.rpc("manage_channel_member_by_phone",{p_channel_id:id,p_phone:phone.trim(),p_action:action.trim()});
+  if(error){toast(error.message,true);return;}
+  toast("مدیریت اعضای کانال انجام شد.");await loadChannels();return;
+ }
+ const query=prompt("نام کاربری یا شماره نمایشی عضو را وارد کن:");
+ if(!query)return;
+ try{
+  const {data,error}=await supabaseClient.rpc("search_user_directory",{p_query:query.trim()});
+  if(error)throw error;
+  if(!data?.length)throw new Error("کاربری با این مشخصات پیدا نشد.");
+  const options=data.map((p,i)=>(i+1)+". "+(p.display_name||p.username)+" (@"+(p.username||"")+")").join("\n");
+  const picked=prompt("شماره کاربر موردنظر را وارد کن:\n"+options,"1");
+  if(!picked)return;
+  const person=data[Number(picked)-1];if(!person)throw new Error("انتخاب معتبر نیست.");
+  const result=await supabaseClient.rpc("manage_conversation_member_by_user",{p_conversation_id:id,p_user_id:person.user_id,p_action:action.trim()});
+  if(result.error)throw result.error;
+  toast(({add:"عضو اضافه شد.",promote:"عضو به مدیر ارتقا یافت.",demote:"دسترسی مدیریت برداشته شد.",remove:"عضو حذف شد."})[action.trim()]);
+  await loadConversations();
+ }catch(e){toast(e.message||"مدیریت اعضا انجام نشد.",true);}
 }
-
 async function loadDiscoverability(){const {data,error}=await supabaseClient.from("profiles").select("discoverable_by_phone").eq("id",currentUser.id).single();if(error){toast(error.message,true);return;}$("fhDiscoverableToggle").checked=data.discoverable_by_phone!==false;}
 async function setDiscoverability(enabled){const {error}=await supabaseClient.from("profiles").update({discoverable_by_phone:enabled}).eq("id",currentUser.id);if(error){toast(error.message,true);$("fhDiscoverableToggle").checked=!enabled;}else toast(enabled?"پیدا شدن با شماره فعال شد.":"پیدا شدن با شماره غیرفعال شد.");}
 function backToList(){if(liveChannel)supabaseClient.removeChannel(liveChannel);liveChannel=null;activeConversation=null;activeChannel=null;activeMode=null;document.querySelector(".fh-page-heading").hidden=false;if(bottomView==="chats"){if(listTab==="channels"){setListTab("channels");}else{showSection("fhListView");$("fhSectionTabs").hidden=false;loadConversations();}}else updateBottom("chats");}
