@@ -125,7 +125,7 @@ async function refreshSession(){
   const {data}=await supabaseClient.auth.getSession();
   currentUser=data.session?.user||null;
   if(currentUser){
-    let {data:profile,error:profileError}=await supabaseClient.from('profiles').select('id,display_name,username,bio,status_text,avatar_url,birthday,city,last_seen_at').eq('id',currentUser.id).maybeSingle();
+    let {data:profile,error:profileError}=await supabaseClient.from('profiles').select('id,display_name,username,phone_display,bio,status_text,avatar_url,birthday,city,last_seen_at').eq('id',currentUser.id).maybeSingle();
     if(profileError)throw profileError;
     if(!profile){
       const suffix=(currentUser.phone||'').replace(/[^0-9]/g,'').slice(-4);
