@@ -163,21 +163,6 @@ jobs:
                   content = content.replace(marker, marker + "\\n    " + declaration, 1)
           manifest.write_text(content)
           PY
-          from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          content = manifest.read_text()
-          marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
-          permissions = [
-              "android.permission.CAMERA",
-              "android.permission.RECORD_AUDIO",
-              "android.permission.MODIFY_AUDIO_SETTINGS",
-          ]
-          for permission in permissions:
-              declaration = f'<uses-permission android:name="{permission}" />'
-              if f'android:name="{permission}"' not in content:
-                  content = content.replace(marker, marker + "\n    " + declaration, 1)
-          manifest.write_text(content)
-          PY
           mkdir -p assets
           npm install --save-dev sharp @capacitor/assets
           node -e "require('sharp')('assets/icon.svg').resize(1024,1024).png().toFile('assets/icon.png')"
