@@ -131,7 +131,7 @@ async function submitAction(){try{const button=$("fhActionForm").querySelector('
   const add=await supabaseClient.rpc("manage_conversation_member_by_user",{p_conversation_id:data,p_user_id:person.user_id,p_action:"add"});
   if(add.error)failed++;
  }
- window.fhCloseAction();listTab="groups";setListTab("groups");await loadConversations();
+ window.fhCloseAction();listTab="groups";document.querySelectorAll("[data-list-tab]").forEach(b=>b.classList.toggle("is-active",b.dataset.listTab==="groups"));$("fhPageTitle").textContent="گروه‌ها";$("fhListTools").hidden=false;$("fhSectionTabs").hidden=false;document.querySelector(".fh-page-heading").hidden=false;showSection("fhListView");await loadConversations();
  if(failed)toast("گروه ساخته شد، اما افزودن "+failed+" عضو ناموفق بود.",true);
  openConversation(data);
 }else if(actionKind==="channel"){const title=$("fhActionTitleInput").value.trim(),username=$("fhActionUsername").value.trim(),description=$("fhActionDescription").value.trim(),visibility=$("fhActionVisibility").value;const {data,error}=await supabaseClient.rpc("create_channel",{p_title:title,p_description:description,p_username:username,p_visibility:visibility});if(error)throw error;window.fhCloseAction();listTab="channels";setListTab("channels");await loadChannels();openChannel(data);}}catch(e){$("fhActionStatus").textContent=e.message;toast(e.message,true);}finally{const b=$("fhActionForm").querySelector('button[type="submit"]');if(b)b.disabled=false;}}
