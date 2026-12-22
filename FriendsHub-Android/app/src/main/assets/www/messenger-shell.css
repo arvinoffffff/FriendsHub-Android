@@ -219,3 +219,10 @@ body.fh-messenger-body{margin:0;padding:0 0 calc(82px + env(safe-area-inset-bott
 .fh-message small{display:block}
 
 .fh-directory-result{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;padding:12px 14px;margin:6px 0;border:1px solid rgba(198,163,74,.28);border-radius:12px;background:rgba(255,255,255,.035);color:inherit;text-align:right;cursor:pointer}.fh-directory-result small{opacity:.72;font-size:.82em}.fh-directory-result:disabled{opacity:.55;cursor:wait}
+
+/* Group creation and member selection */
+.fh-group-selected{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0}
+.fh-group-selected small{color:var(--fh-muted,#9aa8bb);font-size:12px}
+.fh-group-chip{border:1px solid rgba(217,189,120,.35);background:rgba(217,189,120,.12);color:#f4dfaa;border-radius:999px;padding:7px 11px;font:inherit;font-size:12px}
+.fh-directory-result.is-selected{border-color:#d9bd78;background:rgba(217,189,120,.13);box-shadow:inset 0 0 0 1px rgba(217,189,120,.22)}
+.fh-directory-result.is-selected::after{content:"✓";margin-inline-start:auto;color:#f1d58f;font-weight:800}
