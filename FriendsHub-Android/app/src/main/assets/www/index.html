@@ -12,6 +12,9 @@
   <link rel="stylesheet" href="messenger-shell.css">
 </head>
 <body>
+<div id="fhBootFallback" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:99999;background:#08111f;color:#f1d58f;direction:rtl;font-family:system-ui,sans-serif;align-items:center;justify-content:center;text-align:center;padding:28px">
+<div style="max-width:360px"><div style="font-size:28px;font-weight:800;letter-spacing:2px">FRIENDS HUB</div><p id="fhBootMessage" style="color:#edf1f7;line-height:1.9">برنامه در حال راه‌اندازی است...</p><button type="button" onclick="location.reload()" style="border:0;border-radius:12px;padding:12px 22px;background:#d9bd78;color:#08111f;font-weight:700">تلاش دوباره</button></div></div>
+<script>(function(){var f=document.getElementById("fhBootFallback");function show(m){document.getElementById("fhBootMessage").textContent=m;f.style.display="flex";}window.addEventListener("error",function(e){show("خطای اجرای برنامه: "+(e.message||"خطای ناشناخته"));});window.addEventListener("unhandledrejection",function(e){var r=e.reason;show("خطا در راه‌اندازی: "+(r&&r.message?r.message:String(r||"خطای ناشناخته")));});setTimeout(function(){if(!document.getElementById("fhMessengerRoot"))show("صفحه اصلی برنامه بارگذاری نشد. دکمه تلاش دوباره را بزن.");},7000);var o=new MutationObserver(function(){if(document.getElementById("fhMessengerRoot")){f.style.display="none";o.disconnect();}});o.observe(document.documentElement,{childList:true,subtree:true});})();</script>
 <header class="hero" id="welcome">
   <div class="hero-content">
     <div class="brand-mark">FH</div>
